@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   CONTEST_STORAGE_QUOTA_MB,
+  signedUrlOptions,
   PLATFORM_MAX_FILE_SIZE_MB,
   buildUploadPath,
   effectiveLimits,
@@ -464,5 +465,26 @@ describe('pendingUploadsByField', () => {
 
   it('returns nothing when there is nothing pending', () => {
     expect(pendingUploadsByField([], schema)).toEqual({})
+  })
+})
+
+// The organizer's viewer has two buttons on every attachment: «Ver» opens it in
+// the browser, «Descargar» saves it. The difference is only whether the signed
+// URL carries a download name, so that switch is what gets tested here; the
+// authorization path of the handler is not reachable from vitest.
+describe('signedUrlOptions', () => {
+  it('downloads under the original file name by default', () => {
+    expect(signedUrlOptions(undefined, 'partitura.pdf')).toEqual({ download: 'partitura.pdf' })
+  })
+
+  it('opens in place when inline is requested', () => {
+    expect(signedUrlOptions('1', 'partitura.pdf')).toBeUndefined()
+    expect(signedUrlOptions('true', 'partitura.pdf')).toBeUndefined()
+  })
+
+  it('treats anything else as a download', () => {
+    expect(signedUrlOptions('0', 'a.pdf')).toEqual({ download: 'a.pdf' })
+    expect(signedUrlOptions(['1'], 'a.pdf')).toEqual({ download: 'a.pdf' })
+    expect(signedUrlOptions('', 'a.pdf')).toEqual({ download: 'a.pdf' })
   })
 })

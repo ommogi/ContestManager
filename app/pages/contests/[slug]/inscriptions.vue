@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner'
 import { storeToRefs } from 'pinia'
-import { ArrowLeft, Search, Link2, Check, Users, Trash2, Mail, Phone, MapPin, Calendar, Lock, Unlock, Download, Upload, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-vue-next'
+import { ArrowLeft, Search, Link2, Check, Users, Trash2, Mail, Phone, MapPin, Calendar, Lock, Unlock, Download, Upload, ChevronLeft, ChevronRight, RotateCcw, ClipboardList } from 'lucide-vue-next'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,8 @@ import { useParticipantsStore } from '@/stores/participants'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import ImportCsvDialog from '@/components/contest/ImportCsvDialog.vue'
 import InscriptionFormTab from '@/components/inscription/InscriptionFormTab.vue'
+import ParticipantResponsesSheet from '@/components/inscription/ParticipantResponsesSheet.vue'
+import { useFormResponses, isCoreField, isFileField, fileReferences, fileIcon, type ResolvedFormField } from '@/composables/useFormResponses'
 import { apiClient } from '@/api/apiClient'
 
 const route = useRoute()
@@ -79,6 +81,7 @@ async function onImported(count: number) {
   if (cid) {
     participantsStore.invalidate(cid)
     try { await participantsStore.fetch(cid) } catch (e) { console.error('[inscriptions] fetch failed:', e) }
+    fetchContestResponses(cid)
   }
   fetchTicketBalance()
 }
@@ -253,6 +256,8 @@ async function toggleRegistration() {
 async function removeParticipant(id: string) {
   try {
     await contestStore.deleteParticipant(id)
+    byParticipant.value.delete(id)
+    if (selectedParticipant.value?.id === id) sheetOpen.value = false
     toast.success('Inscripción eliminada')
   } catch { toast.error('Error al eliminar') }
 }
@@ -269,6 +274,7 @@ async function refundParticipant(id: string) {
     if (cid) {
       participantsStore.invalidate(cid)
     try { await participantsStore.fetch(cid) } catch (e) { console.error('[inscriptions] fetch failed:', e) }
+      fetchContestResponses(cid)
     }
   } catch (e: any) {
     toast.error(e?.statusMessage || e?.data?.statusMessage || 'Error al reembolsar')
@@ -321,7 +327,49 @@ const contestLocked = computed(() => ['active','finished','cancelled'].includes(
 // ── Tabs ────────────────────────────────────────────────────────────────────
 // The header actions (copy link, CSV, import) only apply to the participant
 // list, so they hide while the form builder is on screen.
-const activeTab = ref<'participantes' | 'formulario'>('participantes')
+const activeTab = ref<'participantes' | 'respuestas' | 'formulario'>('participantes')
+
+// ── Form answers and attached files ─────────────────────────────────────────
+// Everything a participant submitted beyond the core columns: the answers to
+// the organization's own questions and the files they uploaded.
+const {
+  byParticipant, isLoading: responsesLoading, loadError: responsesError,
+  fetchContestResponses, openFile, openingPath,
+} = useFormResponses()
+
+onMounted(() => {
+  if (currentContest.value?.id) fetchContestResponses(currentContest.value.id)
+})
+
+const sheetOpen = ref(false)
+const selectedParticipant = ref<any | null>(null)
+function openParticipant(p: any) {
+  selectedParticipant.value = p
+  sheetOpen.value = true
+}
+
+// One column per question, across every schema version participants answered:
+// newest version first, so a renamed question takes its current label.
+const responseColumns = computed(() => {
+  const cols: { id: string; label: string; type: ResolvedFormField['type'] }[] = []
+  const seen = new Set<string>()
+  const answers = [...byParticipant.value.values()]
+    .sort((a, b) => (b.schemaVersion ?? 0) - (a.schemaVersion ?? 0))
+  for (const r of answers) {
+    for (const f of r.fields) {
+      if (isCoreField(f) || seen.has(f.id)) continue
+      seen.add(f.id)
+      cols.push({ id: f.id, label: f.label, type: f.type })
+    }
+  }
+  return cols
+})
+
+function answerFor(participantId: string, fieldId: string): ResolvedFormField | undefined {
+  return byParticipant.value.get(participantId)?.fields.find(f => f.id === fieldId)
+}
+
+const participantName = (p: any) => (p.name || `${p.first_name ?? ''} ${p.last_name ?? ''}`).trim()
 </script>
 
 <template>
@@ -385,6 +433,9 @@ const activeTab = ref<'participantes' | 'formulario'>('participantes')
       <TabsList>
         <TabsTrigger value="participantes">
           Participantes
+        </TabsTrigger>
+        <TabsTrigger value="respuestas">
+          Respuestas
         </TabsTrigger>
         <TabsTrigger value="formulario">
           Formulario
@@ -537,7 +588,7 @@ const activeTab = ref<'participantes' | 'formulario'>('participantes')
             </TableRow>
           </TableHeader>
           <TableBody>
-            <TableRow v-for="p in paginatedInscriptions" :key="p.id" class="group hover:bg-muted/40">
+            <TableRow v-for="p in paginatedInscriptions" :key="p.id" class="group hover:bg-muted/40 cursor-pointer" @click="openParticipant(p)">
               <TableCell class="text-xs text-muted-foreground whitespace-nowrap">
                 <div class="flex items-center gap-1.5">
                   <Calendar class="w-3 h-3" />
@@ -546,7 +597,12 @@ const activeTab = ref<'participantes' | 'formulario'>('participantes')
               </TableCell>
               <TableCell>
                 <div class="flex flex-col">
-                  <span class="font-bold text-sm">{{ p.name || `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() }}</span>
+                  <button
+                    type="button"
+                    class="font-bold text-sm text-left hover:underline underline-offset-4 focus-visible:outline-none focus-visible:underline w-fit"
+                    :aria-label="`Ver inscripción de ${participantName(p)}`"
+                    @click.stop="openParticipant(p)"
+                  >{{ participantName(p) }}</button>
                   <span v-if="p.birthdate" class="text-[10px] text-muted-foreground">
                     Nac. {{ new Date(p.birthdate).toLocaleDateString('es-ES') }}
                   </span>
@@ -600,7 +656,7 @@ const activeTab = ref<'participantes' | 'formulario'>('participantes')
                   </Badge>
                 </div>
               </TableCell>
-              <TableCell class="text-right">
+              <TableCell class="text-right" @click.stop>
                 <div class="flex items-center justify-end gap-1">
                   <AlertDialog v-if="p.payment_status === 'paid'">
                     <AlertDialogTrigger as-child>
@@ -743,6 +799,95 @@ const activeTab = ref<'participantes' | 'formulario'>('participantes')
     </Card>
       </TabsContent>
 
+      <TabsContent value="respuestas" class="space-y-4 mt-6">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input v-model="searchQuery" placeholder="Buscar por nombre, email o DNI..." class="pl-9 h-10" />
+          </div>
+          <Select v-model="categoryFilter">
+            <SelectTrigger class="h-10 sm:w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas las categorías</SelectItem>
+              <SelectItem v-for="c in categories ?? []" :key="c.id" :value="c.id">{{ c.name }}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div v-if="responsesLoading && !byParticipant.size" class="text-sm text-muted-foreground py-8 text-center">
+          Cargando respuestas…
+        </div>
+        <div v-else-if="responsesError" class="text-sm text-red-600 py-8 text-center">
+          {{ responsesError }}
+        </div>
+        <Card v-else-if="!responseColumns.length" class="border-2 border-dashed bg-muted/30 py-12">
+          <CardContent class="text-center space-y-2">
+            <ClipboardList class="w-10 h-10 text-muted-foreground/40 mx-auto" />
+            <p class="text-sm font-bold text-muted-foreground">Todavía no hay respuestas al formulario</p>
+            <p class="text-xs text-muted-foreground/70">
+              Añade preguntas o campos de archivo en
+              <button type="button" class="underline underline-offset-4" @click="activeTab = 'formulario'">Formulario</button>
+              y publícalo; las respuestas de cada inscrito aparecerán aquí.
+            </p>
+          </CardContent>
+        </Card>
+        <div v-else-if="!filteredInscriptions.length" class="text-sm text-muted-foreground py-8 text-center">
+          Sin resultados con los filtros actuales
+        </div>
+        <!-- w-0 min-w-full: the table scrolls inside its own box instead of
+             widening the page (its min-content width would otherwise push the
+             layout's flex containers out). -->
+        <div v-else class="w-0 min-w-full border-2 border-border rounded-xl overflow-x-auto bg-card shadow-sm">
+          <table class="w-full text-sm border-collapse">
+            <thead>
+              <tr class="border-b">
+                <th class="sticky left-0 z-10 bg-card text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground whitespace-nowrap">Participante</th>
+                <th class="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground whitespace-nowrap">Categoría</th>
+                <th
+                  v-for="col in responseColumns"
+                  :key="col.id"
+                  class="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground min-w-[180px] max-w-[320px]"
+                >{{ col.label }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="p in filteredInscriptions"
+                :key="p.id"
+                class="group border-b last:border-b-0 hover:bg-muted/40 cursor-pointer"
+                @click="openParticipant(p)"
+              >
+                <td class="sticky left-0 z-10 bg-card group-hover:bg-muted px-4 py-3 font-bold whitespace-nowrap">{{ participantName(p) }}</td>
+                <td class="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{{ categoryById[p.category_id]?.name ?? '—' }}</td>
+                <td v-for="col in responseColumns" :key="col.id" class="px-4 py-3 align-top max-w-[320px]">
+                  <template v-if="answerFor(p.id, col.id)">
+                    <div v-if="isFileField(answerFor(p.id, col.id)!)" class="flex flex-wrap gap-1.5">
+                      <button
+                        v-for="file in fileReferences(answerFor(p.id, col.id)!)"
+                        :key="file.path"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 max-w-[220px] rounded-md border px-2 py-1 text-xs hover:bg-muted"
+                        :title="`Ver ${file.name}`"
+                        @click.stop="openFile(p.id, file, 'view')"
+                      >
+                        <component :is="fileIcon(file.mimeType)" class="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+                        <span class="truncate">{{ file.name }}</span>
+                      </button>
+                      <span v-if="!fileReferences(answerFor(p.id, col.id)!).length" class="text-muted-foreground/60">—</span>
+                    </div>
+                    <span v-else-if="answerFor(p.id, col.id)!.displayValue" class="line-clamp-2 break-words">{{ answerFor(p.id, col.id)!.displayValue }}</span>
+                    <span v-else class="text-muted-foreground/60">—</span>
+                  </template>
+                  <span v-else class="text-muted-foreground/60">—</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </TabsContent>
+
       <TabsContent value="formulario" class="mt-6">
         <InscriptionFormTab
           v-if="currentContest"
@@ -751,5 +896,15 @@ const activeTab = ref<'participantes' | 'formulario'>('participantes')
         />
       </TabsContent>
     </Tabs>
+
+    <ParticipantResponsesSheet
+      v-model:open="sheetOpen"
+      :participant="selectedParticipant"
+      :category-name="selectedParticipant ? categoryById[selectedParticipant.category_id]?.name : undefined"
+      :responses="selectedParticipant ? byParticipant.get(selectedParticipant.id) : undefined"
+      :loading="responsesLoading && !byParticipant.size"
+      :opening-path="openingPath"
+      @open-file="openFile"
+    />
   </div>
 </template>

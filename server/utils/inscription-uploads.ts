@@ -529,3 +529,13 @@ export function pendingUploadsByField(
 
   return byField
 }
+
+/**
+ * Options for `createSignedUrl` on an inscription upload: a download name,
+ * unless the caller asked to open the file in place (`?inline=1`). Used by
+ * `form-file.get.ts` for the organizer's «Ver» / «Descargar» buttons.
+ */
+export function signedUrlOptions(inline: unknown, fileName: string): { download: string } | undefined {
+  const wantsInline = inline === '1' || inline === 'true'
+  return wantsInline ? undefined : { download: fileName }
+}
