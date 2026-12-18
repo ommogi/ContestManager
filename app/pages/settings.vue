@@ -48,6 +48,9 @@ const uploadingAvatar = ref(false)
 const avatarPreview = ref<string | null>(profile.value?.avatar_url ?? null)
 watch(profile, (p) => { if (p?.avatar_url) avatarPreview.value = p.avatar_url })
 
+// Same as the `avatars` bucket's file_size_limit.
+const AVATAR_MAX_BYTES = 2 * 1024 * 1024
+
 async function handleAvatarChange(e: Event) {
   const picked = (e.target as HTMLInputElement).files?.[0]
   if (!picked || !user.value) return
@@ -58,6 +61,15 @@ async function handleAvatarChange(e: Event) {
   // resolution comes down. Never throws: a failure uploads the original.
   uploadingAvatar.value = true
   const { file, mimeType, extension } = await resizeImageFile(picked, AVATAR_POLICY)
+
+  // The bucket refuses anything over its file_size_limit with a bare 400.
+  // Checked after the resize: a phone photo that shrinks under it is fine.
+  if (file.size > AVATAR_MAX_BYTES) {
+    uploadingAvatar.value = false
+    if (avatarInput.value) avatarInput.value.value = ''
+    toast.error('La imagen pesa más de 2 MB. Elige una más ligera.')
+    return
+  }
 
   // Local preview of what will actually be stored
   avatarPreview.value = URL.createObjectURL(file)

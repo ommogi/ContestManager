@@ -31,6 +31,13 @@ function custom(id: string, order: number, overrides: Partial<FormField> = {}): 
 }
 
 const defaults = buildDefaultFormFields()
+
+// The order a form renders in: the four minimum fields pinned first, then the
+// optional core block in catalogue order.
+const RENDER_ORDER = [
+  'core.first_name', 'core.last_name', 'core.birthdate', 'core.email',
+  'core.dni', 'core.country', 'core.phone',
+]
 const core = (id: string) => defaults.find(f => f.id === id)!
 
 describe('core field catalogue', () => {
@@ -75,8 +82,8 @@ describe('core field catalogue', () => {
 })
 
 describe('buildDefaultFormFields', () => {
-  it('reproduces today\'s form: seven visible fields in the current order', () => {
-    expect(defaults.map(f => f.id)).toEqual([...CORE_FIELD_IDS])
+  it('builds the seven visible core fields with the minimum four pinned first', () => {
+    expect(defaults.map(f => f.id)).toEqual(RENDER_ORDER)
     expect(defaults.every(f => f.hidden === false)).toBe(true)
     expect(defaults.every(f => f.isCore === true)).toBe(true)
     expect(defaults.map(f => f.order)).toEqual([0, 1, 2, 3, 4, 5, 6])
@@ -168,7 +175,7 @@ describe('validateCoreFields', () => {
 })
 
 describe('reconcileFormFields', () => {
-  it('lets a custom field sit above a core field and keeps that order', () => {
+  it('keeps a custom field below the pinned minimum fields', () => {
     const fields: FormField[] = [
       { ...core('core.first_name'), order: 0 },
       custom('obra', 1),
@@ -181,9 +188,28 @@ describe('reconcileFormFields', () => {
     ]
     const result = reconcileFormFields(fields)
     expect(result.map(f => f.id)).toEqual([
-      'core.first_name', 'obra', 'core.last_name', 'core.birthdate',
-      'core.dni', 'core.country', 'core.phone', 'core.email',
+      'core.first_name', 'core.last_name', 'core.birthdate', 'core.email',
+      'obra', 'core.dni', 'core.country', 'core.phone',
     ])
+  })
+
+  it('pins the minimum fields: only their wording is kept', () => {
+    const result = reconcileFormFields([
+      custom('obra', 0),
+      { ...core('core.email'), order: 1, label: 'Correu electrònic', description: 'Per avisar-te', width: 'half', placeholder: 'x@y', validation: { required: true, pattern: '.*@example\\.com' } },
+      { ...core('core.first_name'), order: 2, label: 'Nom', validation: { required: true, minLength: 40 } },
+      { ...core('core.last_name'), order: 3 },
+      { ...core('core.birthdate'), order: 4 },
+    ])
+    expect(result.slice(0, 4).map(f => f.id)).toEqual(['core.first_name', 'core.last_name', 'core.birthdate', 'core.email'])
+    const email = result.find(f => f.id === 'core.email')!
+    expect(email.label).toBe('Correu electrònic')
+    expect(email.description).toBe('Per avisar-te')
+    expect(email.width).toBe('full')
+    expect(email.placeholder).toBeUndefined()
+    expect(email.validation).toEqual({ required: true })
+    expect(result.find(f => f.id === 'core.first_name')!.validation).toEqual({ required: true })
+    expect(result.find(f => f.id === 'core.first_name')!.label).toBe('Nom')
   })
 
   it('renumbers order densely from zero', () => {
@@ -289,8 +315,8 @@ describe('FormSchemaBodySchema core rules', () => {
 
 describe('resolvePublishedFields', () => {
   it('falls back to today\'s form when no schema is published', () => {
-    expect(resolvePublishedFields(null).map(f => f.id)).toEqual([...CORE_FIELD_IDS])
-    expect(resolvePublishedFields([]).map(f => f.id)).toEqual([...CORE_FIELD_IDS])
+    expect(resolvePublishedFields(null).map(f => f.id)).toEqual(RENDER_ORDER)
+    expect(resolvePublishedFields([]).map(f => f.id)).toEqual(RENDER_ORDER)
   })
 
   it('appends a legacy custom-only schema after the core block, never inside it', () => {
@@ -298,7 +324,7 @@ describe('resolvePublishedFields', () => {
     // legacy field saved at order 0 would land between first_name and
     // last_name and silently reorder a form that is already live.
     const result = resolvePublishedFields([custom('obra', 0), custom('profesor', 1)])
-    expect(result.map(f => f.id)).toEqual([...CORE_FIELD_IDS, 'obra', 'profesor'])
+    expect(result.map(f => f.id)).toEqual([...RENDER_ORDER, 'obra', 'profesor'])
     expect(result.map(f => f.order)).toEqual(result.map((_, i) => i))
   })
 
@@ -311,8 +337,8 @@ describe('resolvePublishedFields', () => {
         .map((f, i) => ({ ...f, order: i + 2 })),
     ])
     expect(resolvePublishedFields(stored).map(f => f.id)).toEqual([
-      'core.first_name', 'obra', 'core.last_name', 'core.birthdate',
-      'core.dni', 'core.country', 'core.phone', 'core.email',
+      'core.first_name', 'core.last_name', 'core.birthdate', 'core.email',
+      'obra', 'core.dni', 'core.country', 'core.phone',
     ])
   })
 

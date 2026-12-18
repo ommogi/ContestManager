@@ -69,6 +69,14 @@ export function isUrl(value: string): boolean {
   return /^https?:\/\/\S+$/i.test(value.trim())
 }
 
+/** A five-minute signed link to one attachment; `inline` opens it in place instead of downloading. */
+export async function fetchSignedFileUrl(participantId: string, path: string, inline: boolean): Promise<string> {
+  const query = new URLSearchParams({ path })
+  if (inline) query.set('inline', '1')
+  const res = await (apiClient as any)(`/api/participants/${participantId}/form-file?${query}`) as { url: string }
+  return res.url
+}
+
 export function useFormResponses() {
   const byParticipant = ref<Map<string, ParticipantFormResponses>>(new Map())
   const isLoading = ref(false)
@@ -95,14 +103,12 @@ export function useFormResponses() {
     const tab = mode === 'view' ? window.open('', '_blank') : null
     openingPath.value = file.path
     try {
-      const query = new URLSearchParams({ path: file.path })
-      if (mode === 'view') query.set('inline', '1')
-      const res = await (apiClient as any)(`/api/participants/${participantId}/form-file?${query}`) as { url: string }
+      const url = await fetchSignedFileUrl(participantId, file.path, mode === 'view')
       if (tab) {
-        tab.location.href = res.url
+        tab.location.href = url
       } else {
         const a = document.createElement('a')
-        a.href = res.url
+        a.href = url
         a.download = file.name
         a.click()
       }

@@ -22,7 +22,6 @@ import { useParticipantsStore } from '@/stores/participants'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import ImportCsvDialog from '@/components/contest/ImportCsvDialog.vue'
 import InscriptionFormTab from '@/components/inscription/InscriptionFormTab.vue'
-import ParticipantResponsesSheet from '@/components/inscription/ParticipantResponsesSheet.vue'
 import { useFormResponses, isCoreField, isFileField, fileReferences, fileIcon, type ResolvedFormField } from '@/composables/useFormResponses'
 import { apiClient } from '@/api/apiClient'
 
@@ -257,7 +256,6 @@ async function removeParticipant(id: string) {
   try {
     await contestStore.deleteParticipant(id)
     byParticipant.value.delete(id)
-    if (selectedParticipant.value?.id === id) sheetOpen.value = false
     toast.success('Inscripción eliminada')
   } catch { toast.error('Error al eliminar') }
 }
@@ -327,25 +325,30 @@ const contestLocked = computed(() => ['active','finished','cancelled'].includes(
 // ── Tabs ────────────────────────────────────────────────────────────────────
 // The header actions (copy link, CSV, import) only apply to the participant
 // list, so they hide while the form builder is on screen.
-const activeTab = ref<'participantes' | 'respuestas' | 'formulario'>('participantes')
+type InscriptionsTab = 'participantes' | 'respuestas' | 'formulario'
+const TABS: InscriptionsTab[] = ['participantes', 'respuestas', 'formulario']
+// ?tab= lets the inscription page send the organizer back to the tab they came from.
+const activeTab = ref<InscriptionsTab>(
+  TABS.includes(route.query.tab as InscriptionsTab) ? route.query.tab as InscriptionsTab : 'participantes',
+)
 
 // ── Form answers and attached files ─────────────────────────────────────────
 // Everything a participant submitted beyond the core columns: the answers to
 // the organization's own questions and the files they uploaded.
 const {
   byParticipant, isLoading: responsesLoading, loadError: responsesError,
-  fetchContestResponses, openFile, openingPath,
+  fetchContestResponses, openFile,
 } = useFormResponses()
 
 onMounted(() => {
   if (currentContest.value?.id) fetchContestResponses(currentContest.value.id)
 })
 
-const sheetOpen = ref(false)
-const selectedParticipant = ref<any | null>(null)
 function openParticipant(p: any) {
-  selectedParticipant.value = p
-  sheetOpen.value = true
+  navigateTo({
+    path: `/contests/${route.params.slug}/inscriptions/${p.id}`,
+    query: activeTab.value === 'participantes' ? {} : { tab: activeTab.value },
+  })
 }
 
 // One column per question, across every schema version participants answered:
@@ -896,15 +899,5 @@ const participantName = (p: any) => (p.name || `${p.first_name ?? ''} ${p.last_n
         />
       </TabsContent>
     </Tabs>
-
-    <ParticipantResponsesSheet
-      v-model:open="sheetOpen"
-      :participant="selectedParticipant"
-      :category-name="selectedParticipant ? categoryById[selectedParticipant.category_id]?.name : undefined"
-      :responses="selectedParticipant ? byParticipant.get(selectedParticipant.id) : undefined"
-      :loading="responsesLoading && !byParticipant.size"
-      :opening-path="openingPath"
-      @open-file="openFile"
-    />
   </div>
 </template>

@@ -14,6 +14,14 @@ import {
   isIrreducibleCoreFieldId
 } from '../../../shared/inscription-form-core'
 import {
+  FILE_KINDS,
+  DEFAULT_FILE_ACCEPT,
+  acceptToKinds,
+  kindsToAccept,
+  describeAccept,
+  type FileKind
+} from '../../../shared/inscription-file-kinds'
+import {
   Plus,
   Trash2,
   Copy,
@@ -34,7 +42,10 @@ import {
   ChevronDown,
   Lock,
   Save,
-  RotateCcw
+  RotateCcw,
+  Music,
+  Video,
+  Image
 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -193,10 +204,28 @@ function canDuplicate(field: FormField): boolean {
   return !isCore(field)
 }
 
+/**
+ * The minimum fields of an inscription (name, surname, birthdate, email) are
+ * pinned: always first, in that order, required, without extra validation.
+ * Only their label and description can change, so a form can be in Catalan.
+ * The server enforces the same in reconcileFormFields.
+ */
+function isPinned(field: FormField): boolean {
+  return isIrreducibleCoreFieldId(field.id)
+}
+
+const pinnedCount = computed(() => fields.value.filter(isPinned).length)
+
+// A pinned field has no Validación tab; never open its dialog on it.
+watch(selectedFieldId, () => {
+  const field = fields.value.find(f => f.id === selectedFieldId.value)
+  if (field && isPinned(field)) activeTab.value = 'builder'
+})
+
 function coreNote(field: FormField): string | null {
   if (!isCore(field)) return null
-  if (isIrreducibleCoreFieldId(field.id)) {
-    return 'Campo del sistema obligatorio. No se puede ocultar, eliminar ni marcar como opcional.'
+  if (isPinned(field)) {
+    return 'Campo mínimo de la inscripción: siempre visible, obligatorio y al principio. Solo puedes cambiar la etiqueta y la descripción.'
   }
   return 'Campo del sistema. Puedes reordenarlo, ocultarlo o hacerlo opcional, pero no cambiar su tipo.'
 }
@@ -238,7 +267,7 @@ function createTypedField(type: FormFieldType, label: string): FormField {
     case 'checkbox':
       return { ...base, type }
     case 'file':
-      return { ...base, type, maxFiles: 1, maxSizeMB: 10 }
+      return { ...base, type, accept: DEFAULT_FILE_ACCEPT, maxFiles: 1, maxSizeMB: 10 }
     case 'text':
       return { ...base, type }
     default:
@@ -271,6 +300,9 @@ const reorderAnnouncement = ref('')
 
 function applyReorder(from: number, to: number) {
   if (to < 0 || to >= fields.value.length || from === to) return
+  // Nothing moves into or out of the pinned block.
+  const moving = fields.value[from]
+  if (!moving || isPinned(moving) || to < pinnedCount.value) return
   const label = fields.value[from]?.label ?? 'Campo'
   reorderFields(from, to)
   reorderAnnouncement.value =
@@ -282,7 +314,11 @@ function moveField(index: number, direction: 'up' | 'down') {
 }
 
 function onDragStart(index: number, event: DragEvent) {
-  if (props.disabled) return
+  const field = fields.value[index]
+  if (props.disabled || (field && isPinned(field))) {
+    event.preventDefault()
+    return
+  }
   draggingIndex.value = index
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = 'move'
@@ -292,7 +328,7 @@ function onDragStart(index: number, event: DragEvent) {
 }
 
 function onDragOver(index: number, event: DragEvent) {
-  if (draggingIndex.value === null) return
+  if (draggingIndex.value === null || index < pinnedCount.value) return
   event.preventDefault()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
   dropTargetIndex.value = index
@@ -313,6 +349,22 @@ function resetDrag() {
 
 function isDropTarget(index: number): boolean {
   return dropTargetIndex.value === index && draggingIndex.value !== index
+}
+
+// ─── File types ────────────────────────────────────────────────────────────
+// Four toggles instead of a free-text `accept`; at least one stays on.
+
+const FILE_KIND_ICONS: Record<FileKind, Component> = { pdf: FileText, audio: Music, video: Video, image: Image }
+
+function fileKinds(field: FormField): { kinds: FileKind[]; unknown: string[] } {
+  return acceptToKinds(field.type === 'file' ? field.accept : '')
+}
+
+function toggleFileKind(field: FormField, kind: FileKind) {
+  const current = fileKinds(field).kinds
+  const next = current.includes(kind) ? current.filter(k => k !== kind) : [...current, kind]
+  if (next.length === 0) return
+  updateField(field.id, { accept: kindsToAccept(next) })
 }
 
 // ─── Option management ─────────────────────────────────────────────────────
@@ -480,16 +532,28 @@ function handleReset() {
           </div>
 
           <ul v-else class="space-y-2" @dragleave="dropTargetIndex = null">
+            <template v-for="(field, index) in fields" :key="field.id">
             <li
-              v-for="(field, index) in fields"
-              :key="field.id"
-              :draggable="!disabled"
+              v-if="index === 0 && pinnedCount > 0"
+              class="pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5"
+            >
+              <Lock class="w-3 h-3" aria-hidden="true" /> Campos mínimos de la inscripción
+            </li>
+            <li
+              v-if="index === pinnedCount && pinnedCount > 0"
+              class="pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+            >
+              Resto del formulario
+            </li>
+            <li
+              :draggable="!disabled && !isPinned(field)"
               :class="cn(
                 'flex items-center gap-2 p-3 border rounded-lg cursor-pointer transition-colors',
                 selectedFieldId === field.id
                   ? 'border-primary bg-primary/5'
                   : 'border-border hover:bg-accent/50',
                 field.hidden && 'opacity-50',
+                isPinned(field) && 'bg-muted/40',
                 draggingIndex === index && 'opacity-40 ring-2 ring-primary',
                 isDropTarget(index) && 'border-t-2 border-t-primary'
               )"
@@ -500,7 +564,9 @@ function handleReset() {
               @dragend="resetDrag"
             >
               <!-- Drag handle -->
+              <span v-if="isPinned(field)" class="w-4 shrink-0" aria-hidden="true" />
               <span
+                v-else
                 role="img"
                 :aria-label="`Arrastra para reordenar el campo ${field.label}`"
                 class="shrink-0 cursor-grab active:cursor-grabbing touch-none"
@@ -523,12 +589,16 @@ function handleReset() {
               </div>
 
               <!-- Actions -->
-              <div class="flex items-center gap-1">
+              <div v-if="isPinned(field)" class="flex items-center gap-1.5 text-xs text-muted-foreground pr-2">
+                <Lock class="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span class="hidden sm:inline">Fijo</span>
+              </div>
+              <div v-else class="flex items-center gap-1">
                 <Button
                   variant="ghost"
                   size="icon"
                   class="h-8 w-8"
-                  :disabled="index === 0 || disabled"
+                  :disabled="index <= pinnedCount || disabled"
                   :aria-label="`Subir el campo ${field.label}`"
                   @click.stop="moveField(index, 'up')"
                 >
@@ -585,6 +655,7 @@ function handleReset() {
                 />
               </div>
             </li>
+            </template>
           </ul>
 
           <p aria-live="polite" class="sr-only">
@@ -609,7 +680,7 @@ function handleReset() {
         </DialogHeader>
 
         <Tabs v-model="activeTab" class="w-full">
-          <TabsList class="grid w-full grid-cols-2">
+          <TabsList v-if="!isPinned(selectedField)" class="grid w-full grid-cols-2">
             <TabsTrigger value="builder">
               General
             </TabsTrigger>
@@ -643,7 +714,7 @@ function handleReset() {
 
             <!-- Placeholder -->
             <div
-              v-if="['text', 'email', 'url', 'number', 'textarea'].includes(selectedField.type)"
+              v-if="!isPinned(selectedField) && ['text', 'email', 'url', 'number', 'textarea'].includes(selectedField.type)"
               class="space-y-2"
             >
               <Label for="field-placeholder">Placeholder</Label>
@@ -660,8 +731,8 @@ function handleReset() {
               <Label for="field-required" class="cursor-pointer">Campo requerido</Label>
               <Checkbox
                 id="field-required"
-                :checked="selectedField.required"
-                @update:checked="setRequired(selectedField, $event)"
+                :model-value="selectedField.required"
+                @update:model-value="setRequired(selectedField, $event === true)"
               />
             </div>
             <div
@@ -673,7 +744,7 @@ function handleReset() {
             </div>
 
             <!-- Width -->
-            <div class="space-y-2">
+            <div v-if="!isPinned(selectedField)" class="space-y-2">
               <Label for="field-width">Ancho</Label>
               <Select
                 :model-value="selectedField.width || 'full'"
@@ -743,15 +814,36 @@ function handleReset() {
                  server/utils/inscription-uploads.ts. -->
             <div v-if="selectedField.type === 'file'" class="space-y-3">
               <div class="space-y-2">
-                <Label for="file-accept">Tipos de archivo aceptados</Label>
-                <Input
-                  id="file-accept"
-                  :model-value="fileConfig(selectedField).accept"
-                  placeholder="image/*,.pdf"
-                  @update:model-value="updateField(selectedField.id, { accept: toText($event) })"
-                />
+                <Label id="file-kinds-label">Tipos de archivo aceptados</Label>
+                <div class="flex flex-wrap gap-2" role="group" aria-labelledby="file-kinds-label">
+                  <button
+                    v-for="k in FILE_KINDS"
+                    :key="k.kind"
+                    type="button"
+                    :aria-pressed="fileKinds(selectedField).kinds.includes(k.kind)"
+                    :disabled="fileKinds(selectedField).kinds.length === 1 && fileKinds(selectedField).kinds.includes(k.kind)"
+                    :class="cn(
+                      'inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors disabled:cursor-not-allowed',
+                      fileKinds(selectedField).kinds.includes(k.kind)
+                        ? 'border-primary bg-primary/10 text-foreground font-medium'
+                        : 'border-border text-muted-foreground hover:bg-accent/50'
+                    )"
+                    :title="k.formats"
+                    @click="toggleFileKind(selectedField, k.kind)"
+                  >
+                    <component :is="FILE_KIND_ICONS[k.kind]" class="w-4 h-4" aria-hidden="true" />
+                    {{ k.label }}
+                    <span v-if="k.formats !== k.label" class="text-xs text-muted-foreground font-normal">{{ k.formats }}</span>
+                  </button>
+                </div>
                 <p class="text-xs text-muted-foreground">
-                  Ejemplo: image/* para imágenes, .pdf para PDFs
+                  Aceptará: {{ describeAccept(fileConfig(selectedField).accept) || 'cualquier archivo' }}
+                </p>
+                <p
+                  v-if="fileKinds(selectedField).unknown.length"
+                  class="text-xs text-amber-700 dark:text-amber-400"
+                >
+                  Este campo aceptaba también: {{ fileKinds(selectedField).unknown.join(', ') }}. Si cambias los tipos, solo se aceptarán los marcados.
                 </p>
               </div>
               <div class="space-y-2">

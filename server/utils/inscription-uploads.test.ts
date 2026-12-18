@@ -72,6 +72,35 @@ describe('sniffMimeType', () => {
     expect(sniffMimeType(bytes('ID3', [0x03, 0x00])).mime).toBe('audio/mpeg')
   })
 
+  it('recognises the audio and video formats a recording comes in', () => {
+    expect(sniffMimeType(bytes([0xFF, 0xFB, 0x90, 0x00])).mime).toBe('audio/mpeg')
+    expect(sniffMimeType(bytes([0xFF, 0xF3, 0x84, 0x00])).mime).toBe('audio/mpeg')
+    expect(sniffMimeType(bytes('RIFF', [0, 0, 0, 0], 'WAVEfmt ')).mime).toBe('audio/wav')
+    expect(sniffMimeType(bytes('OggS', [0x00, 0x02])).mime).toBe('audio/ogg')
+    expect(sniffMimeType(bytes('fLaC', [0x00])).mime).toBe('audio/flac')
+    expect(sniffMimeType(bytes([0, 0, 0, 0x20], 'ftypM4A ')).mime).toBe('audio/mp4')
+    expect(sniffMimeType(bytes([0, 0, 0, 0x14], 'ftypqt  ')).mime).toBe('video/quicktime')
+    expect(sniffMimeType(bytes([0x1A, 0x45, 0xDF, 0xA3, 0x9F])).mime).toBe('video/webm')
+  })
+
+  it('keeps JPEG and MP4 apart from the new audio rules', () => {
+    expect(sniffMimeType(JPEG).mime).toBe('image/jpeg')
+    expect(sniffMimeType(bytes([0, 0, 0, 0x18], 'ftypisom')).mime).toBe('video/mp4')
+  })
+
+  it('does not take UTF-16 text for an MP3', () => {
+    // FF FE is the UTF-16 LE byte order mark; it shares the MPEG sync bits.
+    expect(sniffMimeType(bytes([0xFF, 0xFE, 0x68, 0x00, 0x69, 0x00])).mime).not.toBe('audio/mpeg')
+  })
+
+  it('lets audio/* and video/* take the right recordings', () => {
+    expect(matchesAccept('audio/mp4', 'audio/*')).toBe(true)
+    expect(matchesAccept('audio/mp4', 'video/*')).toBe(false)
+    expect(matchesAccept('video/quicktime', 'video/*')).toBe(true)
+    expect(matchesAccept('audio/wav', '.wav')).toBe(true)
+    expect(matchesAccept('image/png', 'image/webp')).toBe(false)
+  })
+
   it('flags executables and scripts as dangerous whatever they are called', () => {
     for (const blob of [EXE, ELF, SHELL, bytes('<?php system($_GET[0]);')]) {
       const result = sniffMimeType(blob)
