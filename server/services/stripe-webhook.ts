@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import type { SupabaseAdminClient } from '../utils/supabase'
 import type Stripe from 'stripe'
 import { sendEnrollmentEmail } from '~~/server/utils/email'
 import { notifyOrganization } from './org-notifications'
@@ -16,7 +16,7 @@ import {
 import { terminalRejectionIn, describeOrphanedCharge } from '../utils/enrollment-rejection'
 import { getStripe } from '../utils/stripe'
 
-export type SupabaseAdmin = ReturnType<typeof createClient>
+export type SupabaseAdmin = SupabaseAdminClient
 
 export async function handleBundle(admin: SupabaseAdmin, evt: Stripe.Event, session: Stripe.Checkout.Session) {
   const orgId = session.metadata?.organization_id

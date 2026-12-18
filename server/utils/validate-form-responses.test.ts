@@ -304,7 +304,7 @@ describe('validateFormResponses', () => {
 
   it('orders errors by the field order, not by insertion', () => {
     const res = validateFormResponses(fields, { a: '' })
-    expect(res.errors[0].fieldId).toBe('a')
+    expect(res.errors[0]!.fieldId).toBe('a')
   })
 
   it('treats a missing responses object as all-unanswered', () => {
@@ -357,7 +357,7 @@ describe('assertValidFormResponses', () => {
       const err = e as { statusCode?: number, data?: { code?: string, errors?: Array<{ fieldId: string }> } }
       expect(err.statusCode).toBe(400)
       expect(err.data?.code).toBe('FORM_VALIDATION_FAILED')
-      expect(err.data?.errors?.[0].fieldId).toBe('name')
+      expect(err.data?.errors?.[0]?.fieldId).toBe('name')
     }
   })
 

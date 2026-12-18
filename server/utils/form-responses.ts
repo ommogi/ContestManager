@@ -121,7 +121,7 @@ export function toParticipantCoreRow(row: Record<string, unknown>): ParticipantC
   for (const definition of CORE_FIELD_DEFINITIONS) {
     const raw = row[definition.column]
     if (raw === undefined || raw === null) continue
-    ;(out as Record<string, unknown>)[definition.column] =
+    ;(out as unknown as Record<string, unknown>)[definition.column] =
       typeof raw === 'string' ? raw : String(raw)
   }
   return out
@@ -255,7 +255,7 @@ function coreColumnValue(
   if (!column) return undefined
   if (!participant) return undefined
 
-  const raw = (participant as Record<string, unknown>)[column]
+  const raw = (participant as unknown as Record<string, unknown>)[column]
   if (raw === undefined || raw === null) return null
   if (typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean') return raw
   return String(raw)

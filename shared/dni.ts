@@ -19,7 +19,7 @@ export function validateDni(raw: string | null | undefined, kind?: 'dni' | 'pass
   if (kind !== 'passport') {
     const dni = v.match(/^(\d{8})([A-Z])$/)
     if (dni) {
-      const expected = LETTERS[parseInt(dni[1], 10) % 23]
+      const expected = LETTERS[parseInt(dni[1]!, 10) % 23]
       if (expected !== dni[2]) return { valid: false, type: 'dni', error: 'Letra de DNI incorrecta' }
       return { valid: true, type: 'dni', normalized: v }
     }

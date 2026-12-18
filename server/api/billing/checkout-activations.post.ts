@@ -1,4 +1,5 @@
 import { defineEventHandler, readBody, createError } from 'h3'
+import { getServerConfig } from '~~/server/utils/config'
 import { serverSupabaseAdmin, requireOrgOwner } from '~~/server/utils/supabase'
 import { getStripe } from '~~/server/utils/stripe'
 import { CheckoutActivationsSchema } from '~~/server/utils/schemas'
@@ -17,7 +18,7 @@ export default defineEventHandler(async (event) => {
   const { quantity, return_path } = parsed.data
   const returnPath = return_path ?? '/billing'
 
-  const config = useRuntimeConfig()
+  const config = getServerConfig()
   const baseUrl = config.appBaseUrl || 'http://localhost:3000'
 
   const sep = returnPath.includes('?') ? '&' : '?'
