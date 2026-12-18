@@ -5,6 +5,12 @@
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev",
+    "dev:local": "nuxt dev --dotenv .env.local",
+    "db:start": "npx -y supabase@3.7.0 start",
+    "db:stop": "npx -y supabase@3.7.0 stop",
+    "db:reset": "npx -y supabase@3.7.0 db reset",
+    "db:status": "npx -y supabase@3.7.0 status",
+    "stripe": "bash scripts/stripe-listen.sh",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
