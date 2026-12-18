@@ -1,5 +1,5 @@
 import { defineEventHandler, createError, getRouterParam } from 'h3'
-import { serverSupabaseAdmin, requireOrgOwner } from '~~/server/utils/supabase'
+import { serverSupabaseAdmin, requireOrgOwner, internalError } from '~~/server/utils/supabase'
 import { sendJudgePoolInvitationEmail } from '~~/server/utils/email'
 import { appBaseUrl } from '~~/server/utils/app-url'
 
@@ -32,7 +32,7 @@ export default defineEventHandler(async (event) => {
 
   // KAN-40: a resend issues a new token and a new window; the previous link
   // dies with it. See the contest-member resend for why.
-  const { data: rotated, error: rotateError } = await admin
+  const { data: rotated, error: rotateError } = await client
     .rpc('rotate_judge_pool_invitation', { p_invitation_id: invitation.id })
 
   if (rotateError) {

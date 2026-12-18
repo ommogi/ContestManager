@@ -34,9 +34,12 @@ export default defineEventHandler(async (event) => {
   const idempotencyKey = `checkout-bundle:${user.id}:${org.id}:${plan}`
   try {
     const existingSessions = await stripe.checkout.sessions.list({
-      limit: 1,
+      // Not 1: the organization and plan are only checked on what comes back.
+      limit: 100,
       status: 'open',
-      customer_email: user.email ?? undefined,
+      // `customer_email` is not a filter `list` accepts: Stripe refused the
+      // call, the catch below hid it, and no session was ever reused.
+      customer_details: user.email ? { email: user.email } : undefined,
     })
     const existing = existingSessions.data.find(
       (s) => s.metadata?.organization_id === org.id && s.metadata?.plan === plan && s.status === 'open'
