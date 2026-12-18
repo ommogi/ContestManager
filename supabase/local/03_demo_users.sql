@@ -1,6 +1,6 @@
 -- 03_demo_users.sql — cuentas y organización que exige seed/demo.sql.
 -- SOLO LOCAL: contraseña pública y conocida. No ejecutar en un entorno accesible.
--- Contraseña de todas las cuentas: demo1234
+-- Contraseña de todas las cuentas: Demo1234!
 
 WITH demo(id, email) AS (VALUES
   ('aaaaaaaa-0000-0000-0000-000000000001'::uuid, 'org@contestsaas.demo'),
@@ -18,7 +18,7 @@ WITH demo(id, email) AS (VALUES
     confirmation_token, recovery_token, email_change, email_change_token_new
   )
   SELECT '00000000-0000-0000-0000-000000000000', id, 'authenticated', 'authenticated', email,
-    extensions.crypt('demo1234', extensions.gen_salt('bf')), now(),
+    extensions.crypt('Demo1234!', extensions.gen_salt('bf')), now(),
     '{"provider": "email", "providers": ["email"]}', '{}', now(), now(),
     '', '', '', ''
   FROM demo

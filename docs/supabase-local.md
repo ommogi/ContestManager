@@ -24,7 +24,7 @@ npm run db:status   # URLs y claves
 | Studio | http://127.0.0.1:55323 |
 | Correos de Auth | http://127.0.0.1:55324 |
 
-Cuentas, todas con contraseña `demo1234`: `org@contestsaas.demo` (organización),
+Cuentas, todas con contraseña `Demo1234!`: `org@contestsaas.demo` (organización),
 `participante@contestsaas.demo`, `jurado@contestsaas.demo` y
 `juez1` … `juez4@contestsaas.demo`.
 

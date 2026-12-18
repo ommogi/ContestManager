@@ -4,7 +4,8 @@
  * Aquí solo se declaran los tokens propios de Arc, apuntando a los de la app, así siguen el modo claro/oscuro solos.
  * Los colores de acento (--accent de Arc) se fijan dentro de cada componente (calendar.module.css) con --primary.
  */
-:root {
+:root,
+.dark {
   --surface: var(--card);
   --surface-raised: var(--popover);
   --surface-muted: var(--muted);

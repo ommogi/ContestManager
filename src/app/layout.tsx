@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import { AuthProvider } from '@/components/auth/auth-provider'
 import { AppThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -18,7 +19,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <link rel="stylesheet" precedence="default" href="https://api.fontshare.com/v2/css?f[]=satoshi@1,2,300,400,500,700,900&display=swap" />
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <AppThemeProvider>
-          <TooltipProvider>{children}</TooltipProvider>
+          <TooltipProvider>
+            <AuthProvider>{children}</AuthProvider>
+          </TooltipProvider>
           <Toaster richColors position="top-center" />
         </AppThemeProvider>
       </body>
