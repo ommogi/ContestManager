@@ -7,6 +7,7 @@ import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isPublicPath, redirectFor, type Viewer } from "@/lib/auth-redirect";
 import { getSupabase } from "@/lib/supabase";
+import { clearApiCache } from "@/lib/use-api";
 import type { Organization, Profile } from "~~/types";
 
 type Account = { userId: string; profile: Profile | null; organization: Organization | null };
@@ -72,6 +73,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setFailed(true);
     }
   }, []);
+
+  // What one account loaded is not for the next one to see.
+  useEffect(() => clearApiCache, [userId]);
 
   useEffect(() => {
     if (!userId) return;

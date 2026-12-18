@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 type Props = {
   /** Identificador estable (id de usuario, participante o jurado). */
   seed: string;
+  /** Foto subida por la persona; sin ella se dibuja la figura. */
+  src?: string | null;
   /** Lado en píxeles. */
   size?: number;
   /** Si se indica, el avatar se anuncia con este texto; si no, es decorativo. */
@@ -15,7 +17,7 @@ type Props = {
   className?: string;
 };
 
-function Frame({ size, label, className, children }: Omit<Props, "seed"> & { children: React.ReactNode }) {
+function Frame({ size, label, className, children }: Omit<Props, "seed" | "src"> & { children: React.ReactNode }) {
   return (
     <span
       role={label ? "img" : undefined}
@@ -29,10 +31,15 @@ function Frame({ size, label, className, children }: Omit<Props, "seed"> & { chi
   );
 }
 
-export function UserAvatar({ seed, size = 32, label, className }: Props) {
+export function UserAvatar({ seed, src, size = 32, label, className }: Props) {
   return (
     <Frame size={size} label={label} className={className}>
-      <Blobatar name={seed} alt="" draggable={false} className="size-full select-none" />
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element -- tiny, already resized on upload
+        <img src={src} alt="" className="size-full object-cover" />
+      ) : (
+        <Blobatar name={seed} alt="" draggable={false} className="size-full select-none" />
+      )}
     </Frame>
   );
 }

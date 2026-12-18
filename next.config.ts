@@ -63,6 +63,8 @@ const securityHeaders = {
 }
 
 const nextConfig: NextConfig = {
+  // Bottom left is where the user menu lives.
+  devIndicators: { position: 'bottom-right' },
   poweredByHeader: false,
   // The only values the browser receives. They are copied to their own names so
   // server code keeps reading SUPABASE_URL at run time. Never add
