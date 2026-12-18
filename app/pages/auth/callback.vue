@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Loader2 } from 'lucide-vue-next'
+import { toast } from 'vue-sonner'
 
 definePageMeta({
   layout: 'auth',
@@ -16,6 +17,9 @@ const returnTo = computed(() => {
 })
 
 onMounted(async () => {
+  // Supabase reports a used or expired email link in the URL hash
+  const linkError = new URLSearchParams(window.location.hash.slice(1)).get('error_code')
+
   // Give Supabase a moment to process the URL hash / token
   await new Promise((r) => setTimeout(r, 300))
 
@@ -23,6 +27,7 @@ onMounted(async () => {
   await authStore.init()
 
   if (!authStore.isAuthenticated) {
+    if (linkError === 'otp_expired') toast.error('El enlace ha caducado o ya se ha usado. Pide uno nuevo.')
     const loginTarget = returnTo.value
       ? `/auth/login?returnTo=${encodeURIComponent(returnTo.value)}`
       : '/auth/login'

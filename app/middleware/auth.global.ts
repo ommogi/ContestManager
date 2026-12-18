@@ -1,6 +1,8 @@
 import { useAuthStore } from '~/stores/auth'
 
-const PUBLIC_PATHS = ['/auth/login', '/auth/callback', '/join', '/c/', '/invite']
+const PUBLIC_PATHS = ['/auth/login', '/auth/callback', '/auth/reset-password', '/join', '/c/', '/invite']
+// Linked from the login and the sign-up form: readable by anyone, at any point
+const LEGAL_PATHS = ['/terms', '/privacy']
 const ONBOARDING_PATH = '/onboarding'
 
 // Only org owners can access these
@@ -8,6 +10,7 @@ const ORG_ONLY_PATHS = ['/contests', '/judge-pool', '/works']
 
 export default defineNuxtRouteMiddleware(async (to) => {
   if (import.meta.server) return
+  if (LEGAL_PATHS.includes(to.path)) return
 
   const authStore = useAuthStore()
 

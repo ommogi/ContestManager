@@ -20,10 +20,10 @@ export default defineEventHandler(async (event) => {
   const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrSlug || '')
 
   // Resolve contest once (needed by multiple gates below)
-  let contestRow: { id: string; status: string; organization_id: string; entry_fee_cents: number | null } | null = null
+  let contestRow: { id: string; name: string; status: string; organization_id: string; entry_fee_cents: number | null } | null = null
   async function loadContest() {
     if (contestRow) return contestRow
-    let q = admin.from('contests').select('id, status, organization_id, entry_fee_cents').limit(1)
+    let q = admin.from('contests').select('id, name, status, organization_id, entry_fee_cents').limit(1)
     if (isUUID) {
       q = q.eq('id', idOrSlug).eq('organization_id', org.id)
     } else {

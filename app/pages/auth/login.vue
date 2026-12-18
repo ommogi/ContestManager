@@ -6,6 +6,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from '@/components/ui/select'
 import { BRAND_LOGO_URL } from '~~/shared/brand-assets'
+import { DEMO_PASSWORD, DEMO_USERS } from '~~/shared/demo-users'
 
 const passwordStrength = computed(() => {
   if (!password.value) return { percent: 0, color: '', text: '' }
@@ -53,11 +54,7 @@ const marketingConsent = ref(false)
 
 const isDev = import.meta.dev
 
-const DEMO_USERS = isDev ? [
-  { label: 'Organización Demo', sublabel: 'Dueño · Conservatorio Demo', email: 'org@contestsaas.demo', password: 'Demo1234!' },
-  { label: 'Ana García', sublabel: 'Participante · Piano Juvenil', email: 'participante@contestsaas.demo', password: 'Demo1234!' },
-  { label: 'Carlos Jurado', sublabel: 'Jurado · Piano Juvenil', email: 'jurado@contestsaas.demo', password: 'Demo1234!' },
-] : []
+const demoUsers = import.meta.dev ? DEMO_USERS : []
 
 // Clear password error when user starts typing
 watch([password, confirmPassword], () => {
@@ -70,11 +67,13 @@ watch([password, confirmPassword], () => {
 })
 
 function selectDemoUser(val: string) {
-  const found = DEMO_USERS.find(u => u.email === val)
+  // Keeps the password out of the production bundle, not just the list.
+  if (!import.meta.dev) return
+  const found = demoUsers.find(u => u.email === val)
   if (!found) return
   mode.value = 'login'
   email.value = found.email
-  password.value = found.password
+  password.value = DEMO_PASSWORD
 }
 
 async function handleLogin() {
@@ -346,7 +345,7 @@ async function handleOAuth(provider: 'google' | 'facebook') {
     </form>
 
     <!-- Demo quick-login (dev only) -->
-    <div v-if="isDev && DEMO_USERS.length" class="rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-3 space-y-2">
+    <div v-if="isDev && demoUsers.length" class="rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-3 space-y-2">
       <div class="flex items-center gap-1.5 text-xs text-zinc-400 font-medium">
         <Zap class="w-3.5 h-3.5 text-amber-400" />
         Acceso rápido — usuarios de demo
@@ -356,7 +355,7 @@ async function handleOAuth(provider: 'google' | 'facebook') {
           <SelectValue placeholder="Selecciona un usuario…" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem v-for="u in DEMO_USERS" :key="u.email" :value="u.email">
+          <SelectItem v-for="u in demoUsers" :key="u.email" :value="u.email">
             <div class="flex flex-col">
               <span class="font-medium">{{ u.label }}</span>
               <span class="text-xs text-muted-foreground">{{ u.sublabel }}</span>
