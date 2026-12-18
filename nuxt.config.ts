@@ -63,13 +63,17 @@ const cspReportOnly = [
   `base-uri 'self'`,
   `form-action 'self'`,
   `frame-ancestors 'none'`,
-  `frame-src 'none'`,
+  // blob: is the inscription page's PDF viewer (FilePreview frames the file
+  // from a blob: URL); media-src lets its audio and video players stream
+  // signed links from Storage.
+  `frame-src blob:`,
   `object-src 'none'`,
   `script-src 'self'`,
   `style-src 'self' 'unsafe-inline' https://api.fontshare.com`,
   `font-src 'self' https://cdn.fontshare.com`,
   // blob: covers jsPDF's generated documents and canvas-derived images.
   `img-src 'self' data: blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ''}`,
+  `media-src 'self' blob:${supabaseOrigin ? ` ${supabaseOrigin}` : ''}`,
   `connect-src 'self'${supabaseOrigin ? ` ${supabaseOrigin} ${supabaseOrigin.replace(/^https:/, 'wss:')}` : ''}${sentryOrigin ? ` ${sentryOrigin}` : ''}`,
   // Without a destination the reports only reach each visitor's console, where
   // nobody can review them. /api/csp-report just records them.

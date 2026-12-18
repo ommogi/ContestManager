@@ -137,13 +137,29 @@ export function sniffMimeType(buf: Uint8Array): SniffResult {
   if (asciiAt(buf, 'RIFF') && asciiAt(buf, 'WEBP', 8)) {
     return { mime: 'image/webp', dangerous: false }
   }
+  if (asciiAt(buf, 'RIFF') && asciiAt(buf, 'WAVE', 8)) {
+    return { mime: 'audio/wav', dangerous: false }
+  }
   if (startsWith(buf, [0x49, 0x49, 0x2A, 0x00]) || startsWith(buf, [0x4D, 0x4D, 0x00, 0x2A])) {
     return { mime: 'image/tiff', dangerous: false }
   }
-  if (asciiAt(buf, 'ftyp', 4)) return { mime: 'video/mp4', dangerous: false }
-  if (asciiAt(buf, 'ID3') || startsWith(buf, [0xFF, 0xFB])) {
+  // ISO base media: the brand after `ftyp` tells an M4A recording and a
+  // QuickTime clip from an ordinary MP4, which matters once a field accepts
+  // audio/* but not video/*.
+  if (asciiAt(buf, 'ftyp', 4)) {
+    if (asciiAt(buf, 'M4A ', 8) || asciiAt(buf, 'M4B ', 8)) return { mime: 'audio/mp4', dangerous: false }
+    if (asciiAt(buf, 'qt  ', 8)) return { mime: 'video/quicktime', dangerous: false }
+    return { mime: 'video/mp4', dangerous: false }
+  }
+  if (startsWith(buf, [0x1A, 0x45, 0xDF, 0xA3])) return { mime: 'video/webm', dangerous: false }
+  // MP3: an ID3 tag, or straight into an MPEG audio frame: 11 sync bits, then
+  // Layer III. Checking the layer matters: the sync bits alone also match the
+  // UTF-16 byte order mark (FF FE), which would pass any text file as audio.
+  if (asciiAt(buf, 'ID3') || (buf.length > 1 && buf[0] === 0xFF && (buf[1]! & 0xE6) === 0xE2)) {
     return { mime: 'audio/mpeg', dangerous: false }
   }
+  if (asciiAt(buf, 'OggS')) return { mime: 'audio/ogg', dangerous: false }
+  if (asciiAt(buf, 'fLaC')) return { mime: 'audio/flac', dangerous: false }
 
   // ZIP container. OOXML documents are ZIPs whose early entries name the part
   // directory, so the marker distinguishes them without unzipping. A plain ZIP
@@ -188,7 +204,13 @@ const EXTENSIONS_BY_MIME: Record<string, readonly string[]> = {
   'image/webp': ['.webp'],
   'image/tiff': ['.tif', '.tiff'],
   'video/mp4': ['.mp4', '.m4v'],
+  'video/quicktime': ['.mov'],
+  'video/webm': ['.webm'],
   'audio/mpeg': ['.mp3'],
+  'audio/mp4': ['.m4a'],
+  'audio/wav': ['.wav'],
+  'audio/ogg': ['.ogg', '.oga'],
+  'audio/flac': ['.flac'],
   'application/zip': ['.zip'],
   'text/plain': ['.txt', '.csv', '.md'],
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
@@ -528,4 +550,14 @@ export function pendingUploadsByField(
   }
 
   return byField
+}
+
+/**
+ * Options for `createSignedUrl` on an inscription upload: a download name,
+ * unless the caller asked to open the file in place (`?inline=1`). Used by
+ * `form-file.get.ts` for the organizer's «Ver» / «Descargar» buttons.
+ */
+export function signedUrlOptions(inline: unknown, fileName: string): { download: string } | undefined {
+  const wantsInline = inline === '1' || inline === 'true'
+  return wantsInline ? undefined : { download: fileName }
 }

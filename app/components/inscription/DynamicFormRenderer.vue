@@ -1,5 +1,6 @@
 <!-- app/components/inscription/DynamicFormRenderer.vue -->
 <script setup lang="ts">
+import { describeAccept } from '../../../shared/inscription-file-kinds'
 import { computed, ref, watch } from 'vue'
 import type {
   FormField,
@@ -700,7 +701,7 @@ function describedBy(field: FormField): string | undefined {
           @blur="handleBlur(field.id)"
         />
         <p :id="`${field.id}-constraints`" class="text-xs text-muted-foreground">
-          <template v-if="acceptOf(field)">Formatos: {{ acceptOf(field) }}</template>
+          <template v-if="acceptOf(field)">Formatos: {{ describeAccept(acceptOf(field)) }}</template>
           <template v-if="maxSizeOf(field)"> · Tamaño máx: {{ maxSizeOf(field) }}MB</template>
           <template v-if="maxFilesOf(field) > 1"> · Máx {{ maxFilesOf(field) }} archivos</template>
         </p>

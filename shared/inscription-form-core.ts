@@ -235,7 +235,9 @@ function toField(definition: CoreFieldDefinition, overrides: Partial<FormField> 
  * contests is needed, the renderer falls back to this.
  */
 export function buildDefaultFormFields(): FormField[] {
-  return CORE_FIELD_DEFINITIONS.map(d => toField(d))
+  // Through reconcile so the minimum fields come out pinned, in the same order
+  // a saved schema would have.
+  return reconcileFormFields(CORE_FIELD_DEFINITIONS.map(d => toField(d)))
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -311,13 +313,18 @@ export function validateCoreFields(fields: FormField[]): CoreFieldIssue[] {
   return issues
 }
 
+/** Sorts the pinned minimum fields ahead of any order a payload can carry. */
+const PINNED_ORDER_BASE = -1_000_000
+
 /**
  * Normalise a schema before it is stored.
  *
  * Restores any core field the payload omitted (an optional one may be dropped
  * from the UI, but the stored schema keeps it, hidden, so the renderer has a
- * complete picture), forces the invariants on the irreducible three, and
- * renumbers `order` into a dense 0..n-1 sequence so a later reorder cannot
+ * complete picture), forces the invariants on the irreducible fields, pins the
+ * four minimum fields (name, surname, birthdate, email) to the top with only
+ * their label and description editable, and renumbers `order` into a dense
+ * 0..n-1 sequence so a later reorder cannot
  * collide. Custom fields keep their relative position, including when the
  * organization dragged one above a core field.
  */
@@ -343,6 +350,21 @@ export function reconcileFormFields(fields: FormField[]): FormField[] {
     }
     const hidden = definition.hideAllowed ? submitted.hidden === true : false
     const required = definition.optionalAllowed ? submitted.required === true : true
+    const pinned = IRREDUCIBLE_CORE_FIELD_IDS.indexOf(definition.id)
+    if (pinned !== -1) {
+      // The minimum fields of an inscription are fixed: always first, in this
+      // order, full width, required and without extra validation. Only the
+      // wording is the organization's, so a form can be in Catalan.
+      return toField(definition, {
+        label: submitted.label || definition.label,
+        description: submitted.description ?? definition.description,
+        width: 'full',
+        order: PINNED_ORDER_BASE + pinned,
+        hidden: false,
+        required: true,
+        validation: { required: true },
+      })
+    }
     return toField(definition, {
       label: submitted.label || definition.label,
       description: submitted.description ?? definition.description,
@@ -391,7 +413,10 @@ export function resolvePublishedFields(fields: FormField[] | null | undefined): 
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     .map((f, index) => ({ ...f, order: core.length + index }))
 
-  return [...core, ...custom]
+  // The custom fields are renumbered after the core block first, so reconcile
+  // cannot splice them into it; it only pins the minimum fields, which makes a
+  // second pass over this result a no-op.
+  return reconcileFormFields([...core, ...custom])
 }
 
 /** The fields a renderer actually shows: `hidden` ones are configuration only. */

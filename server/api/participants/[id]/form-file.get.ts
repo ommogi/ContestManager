@@ -12,6 +12,12 @@
 // an authenticated stranger passing another participant's id gets 403, and one
 // passing a path belonging to a different contest gets 403 too, because the
 // ledger row is looked up by participant AND path together.
+//
+// ── View or download ────────────────────────────────────────────────────────
+// By default the link carries `download`, so Storage answers with
+// Content-Disposition: attachment. `?inline=1` leaves it out and the browser
+// opens the file in place — the organizer's «Ver» button on a PDF, an image or
+// a recording. Authorization is identical either way.
 
 import { defineEventHandler, createError, getRouterParam, getQuery } from 'h3'
 import {
@@ -22,6 +28,7 @@ import {
 import {
   INSCRIPTION_UPLOADS_BUCKET,
   SIGNED_URL_TTL_SECONDS,
+  signedUrlOptions,
 } from '~~/server/utils/inscription-uploads'
 
 interface UploadRow {
@@ -67,9 +74,7 @@ export default defineEventHandler(async (event) => {
 
   const signed = await client.storage
     .from(INSCRIPTION_UPLOADS_BUCKET)
-    .createSignedUrl(upload.path, SIGNED_URL_TTL_SECONDS, {
-      download: upload.file_name,
-    })
+    .createSignedUrl(upload.path, SIGNED_URL_TTL_SECONDS, signedUrlOptions(query.inline, upload.file_name))
 
   if (signed.error || !signed.data) {
     throw createError({ statusCode: 500, statusMessage: 'signed_url_failed' })
