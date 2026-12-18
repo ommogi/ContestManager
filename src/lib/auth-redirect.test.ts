@@ -59,6 +59,18 @@ describe("afterSignIn", () => {
   });
 });
 
+describe("password recovery", () => {
+  it("reaches the new password form, even before onboarding", () => {
+    expect(afterSignIn(user, "/auth/new-password")).toBe("/auth/new-password");
+    expect(afterSignIn(newcomer, "/auth/new-password")).toBe("/auth/new-password");
+    expect(redirectFor("/auth/new-password", "", newcomer)).toBeNull();
+  });
+
+  it("needs the session the link opens", () => {
+    expect(redirectFor("/auth/new-password", "", null)).toBe("/auth/login");
+  });
+});
+
 describe("safeReturnTo", () => {
   it("only accepts paths of this site", () => {
     expect(safeReturnTo("/settings?tab=1")).toBe("/settings?tab=1");

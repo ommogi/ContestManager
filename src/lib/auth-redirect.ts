@@ -4,6 +4,8 @@ export type Viewer = { isOrgOwner: boolean; needsOnboarding: boolean } | null;
 const LOGIN = "/auth/login";
 const CALLBACK = "/auth/callback";
 const ONBOARDING = "/onboarding";
+/** Where the password recovery link ends up. Needs the session that link opens. */
+export const NEW_PASSWORD = "/auth/new-password";
 
 /** Open to everyone, signed in or not. */
 const OPEN = ["/join", "/c", "/invite", CALLBACK, "/terms", "/privacy"];
@@ -40,7 +42,7 @@ export function redirectFor(path: string, search: string, viewer: Viewer): strin
     return returnTo ? withReturnTo(CALLBACK, returnTo) : homePath(viewer);
   }
 
-  if (viewer.needsOnboarding && !under(path, [ONBOARDING, CALLBACK, "/terms", "/privacy"])) {
+  if (viewer.needsOnboarding && !under(path, [ONBOARDING, CALLBACK, NEW_PASSWORD, "/terms", "/privacy"])) {
     return withReturnTo(ONBOARDING, under(path, ["/join"]) ? path + search : "");
   }
 
@@ -51,6 +53,7 @@ export function redirectFor(path: string, search: string, viewer: Viewer): strin
 /** Where the callback sends someone once their session is known. */
 export function afterSignIn(viewer: Viewer, returnTo: string): string {
   if (!viewer) return withReturnTo(LOGIN, returnTo);
+  if (returnTo === NEW_PASSWORD) return returnTo;
   if (viewer.needsOnboarding) return withReturnTo(ONBOARDING, returnTo);
   return returnTo || homePath(viewer);
 }

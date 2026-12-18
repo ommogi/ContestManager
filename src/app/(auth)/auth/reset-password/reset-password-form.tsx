@@ -10,6 +10,7 @@ import { MailIcon } from "@/components/icons/mail-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NEW_PASSWORD, withReturnTo } from "@/lib/auth-redirect";
 import { getSupabase } from "@/lib/supabase";
 
 export function ResetPasswordForm() {
@@ -23,7 +24,7 @@ export function ResetPasswordForm() {
     setError("");
     setStatus("sending");
     const { error: failure } = await getSupabase().auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/auth/callback?returnTo=/settings`,
+      redirectTo: window.location.origin + withReturnTo("/auth/callback", NEW_PASSWORD),
     });
     setStatus(failure ? "idle" : "sent");
     if (failure) setError(failure.message);

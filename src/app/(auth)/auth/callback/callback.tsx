@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { LoaderCircle } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/components/auth/auth-provider";
 import { afterSignIn } from "@/lib/auth-redirect";
 
@@ -12,7 +13,13 @@ export function Callback({ returnTo }: { returnTo: string }) {
   const router = useRouter();
 
   useEffect(() => {
-    if (ready) router.replace(afterSignIn(viewer, returnTo));
+    if (!ready) return;
+    // Supabase reports a used or expired email link in the URL hash.
+    const linkError = new URLSearchParams(window.location.hash.slice(1)).get("error_code");
+    if (!viewer && linkError === "otp_expired") {
+      toast.error("El enlace ha caducado o ya se ha usado. Pide uno nuevo.", { id: "link-expired" });
+    }
+    router.replace(afterSignIn(viewer, returnTo));
   }, [ready, returnTo, router, viewer]);
 
   return (

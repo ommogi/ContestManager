@@ -2,23 +2,19 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { AuthHeading } from "@/components/auth/auth-heading";
 import { DemoLogin } from "@/components/auth/demo-login";
-import { Icon } from "@/components/icon";
-import { CheckIcon } from "@/components/icons/check-icon";
-import { EyeIcon } from "@/components/icons/eye-icon";
-import { EyeOffIcon } from "@/components/icons/eye-off-icon";
+import { PasswordInput, PasswordStrength } from "@/components/auth/password-fields";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { withReturnTo } from "@/lib/auth-redirect";
-import { PASSWORD_RULES, passwordStrength, validateNewPassword } from "@/lib/password";
+import { validateNewPassword } from "@/lib/password";
 import { getSupabase } from "@/lib/supabase";
-import { cn } from "@/lib/utils";
 
 type Mode = "login" | "register";
 type Provider = "google" | "facebook";
@@ -124,8 +120,6 @@ export function LoginForm({ initialMode, returnTo }: { initialMode: Mode; return
     }
   }
 
-  const strength = passwordStrength(password);
-
   return (
     <div className="mx-auto max-w-md space-y-6">
       <AuthHeading title={registering ? "Crea tu cuenta" : "Inicia sesión en Contest Manager"}>
@@ -188,29 +182,7 @@ export function LoginForm({ initialMode, returnTo }: { initialMode: Mode; return
               setError("");
             }}
           />
-          {registering && password && (
-            <div className="space-y-2 pt-1">
-              <div className="h-1 overflow-hidden rounded-full bg-muted">
-                <div
-                  className={cn("h-full transition-[width] duration-300", strength.color)}
-                  style={{ width: `${strength.percent}%` }}
-                />
-              </div>
-              <p className="text-xs text-muted-foreground" aria-live="polite">Seguridad: {strength.label}</p>
-              <ul className="space-y-1 text-xs text-muted-foreground">
-                {PASSWORD_RULES.map((rule) => {
-                  const met = rule.test(password);
-                  return (
-                    <li key={rule.label} className={cn("flex items-center gap-1.5", met && "text-positive")}>
-                      {met ? <Icon as={CheckIcon} size={12} trigger="manual" /> : <span aria-hidden className="w-3 text-center">·</span>}
-                      {rule.label}
-                      <span className="sr-only">{met ? "cumplido" : "pendiente"}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
+          {registering && password && <PasswordStrength value={password} />}
         </div>
 
         {registering && (
@@ -271,23 +243,6 @@ export function LoginForm({ initialMode, returnTo }: { initialMode: Mode; return
           }}
         />
       )}
-    </div>
-  );
-}
-
-function PasswordInput(props: ComponentProps<typeof Input>) {
-  const [visible, setVisible] = useState(false);
-  return (
-    <div className="relative">
-      <Input required placeholder="••••••••••••" {...props} type={visible ? "text" : "password"} className={cn(FIELD, "pr-11")} />
-      <button
-        type="button"
-        aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
-        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground"
-        onClick={() => setVisible(!visible)}
-      >
-        <Icon as={visible ? EyeOffIcon : EyeIcon} size={16} />
-      </button>
     </div>
   );
 }
