@@ -20,10 +20,10 @@
 //
 // Relative import on purpose, matching ./stripe-webhook.ts: vitest does not
 // resolve Nitro's `~~/` alias.
-import { createClient } from '@supabase/supabase-js'
+import type { SupabaseAdminClient } from '../utils/supabase'
 import { INSCRIPTION_UPLOADS_BUCKET } from '../utils/inscription-uploads'
 
-export type SupabaseAdmin = ReturnType<typeof createClient>
+export type SupabaseAdmin = SupabaseAdminClient
 
 /**
  * Rows read per round-trip when collecting paths.

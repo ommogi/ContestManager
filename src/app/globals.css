@@ -1,0 +1,247 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "../components/arc/arc-theme.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: 'Satoshi', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-heading: 'Satoshi', ui-sans-serif, system-ui, sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  /* ContestManager: negro sobre blanco. El marco lateral va un paso por debajo del contenido. */
+  --background: hsl(0 0% 100%);
+  --foreground: hsl(222.2 84% 4.9%);
+  --card: hsl(0 0% 100%);
+  --popover: hsl(0 0% 100%);
+  --primary: hsl(222.2 47.4% 11.2%);
+  --secondary: hsl(210 40% 96.1%);
+  --muted: hsl(210 40% 96.1%);
+  --accent: hsl(210 40% 96.1%);
+  --destructive: hsl(0 72% 51%);
+  --border: hsl(214.3 31.8% 91.4%);
+  --input: hsl(214.3 31.8% 91.4%);
+  --ring: hsl(222.2 84% 4.9%);
+  --card-foreground: hsl(222.2 84% 4.9%);
+  --popover-foreground: hsl(222.2 84% 4.9%);
+  --primary-foreground: hsl(210 40% 98%);
+  --secondary-foreground: hsl(222.2 47.4% 11.2%);
+  --muted-foreground: hsl(215.4 16.3% 46.9%);
+  --accent-foreground: hsl(222.2 47.4% 11.2%);
+  --chart-1: hsl(222.2 47.4% 11.2%);
+  --chart-2: hsl(215.4 16.3% 46.9%);
+  --chart-3: hsl(215 20% 65%);
+  --chart-4: hsl(213 27% 78%);
+  --chart-5: hsl(214 32% 87%);
+  --positive: hsl(152 69% 31%);
+  --negative: hsl(0 72% 51%);
+  --sidebar: hsl(210 20% 96%);
+  --sidebar-foreground: hsl(222.2 84% 4.9%);
+  --sidebar-primary: hsl(222.2 47.4% 11.2%);
+  --sidebar-primary-foreground: hsl(210 40% 98%);
+  --sidebar-accent: hsl(214 24% 91%);
+  --sidebar-accent-foreground: hsl(222.2 84% 4.9%);
+  --sidebar-border: hsl(214.3 31.8% 91.4%);
+  --sidebar-ring: hsl(222.2 84% 4.9%);
+  --radius: 0.625rem;
+}
+
+.dark {
+  /* Modo oscuro neutro, con las tarjetas un paso por encima del fondo. */
+  --background: hsl(0 0% 9%);
+  --foreground: hsl(0 0% 98%);
+  --card: hsl(0 0% 13%);
+  --popover: hsl(0 0% 13%);
+  --primary: hsl(0 0% 98%);
+  --secondary: hsl(0 0% 17%);
+  --muted: hsl(0 0% 15%);
+  --accent: hsl(0 0% 17%);
+  --destructive: hsl(0 75% 65%);
+  --border: hsl(0 0% 18%);
+  --input: hsl(0 0% 22%);
+  --ring: hsl(0 0% 65%);
+  --card-foreground: hsl(0 0% 98%);
+  --popover-foreground: hsl(0 0% 98%);
+  --primary-foreground: hsl(0 0% 9%);
+  --secondary-foreground: hsl(0 0% 98%);
+  --muted-foreground: hsl(0 0% 65%);
+  --accent-foreground: hsl(0 0% 98%);
+  --chart-1: hsl(0 0% 98%);
+  --chart-2: hsl(0 0% 65%);
+  --chart-3: hsl(0 0% 48%);
+  --chart-4: hsl(0 0% 36%);
+  --chart-5: hsl(0 0% 26%);
+  --positive: hsl(152 60% 55%);
+  --negative: hsl(0 75% 65%);
+  --sidebar: hsl(0 0% 6%);
+  --sidebar-foreground: hsl(0 0% 98%);
+  --sidebar-primary: hsl(0 0% 98%);
+  --sidebar-primary-foreground: hsl(0 0% 9%);
+  --sidebar-accent: hsl(0 0% 14%);
+  --sidebar-accent-foreground: hsl(0 0% 98%);
+  --sidebar-border: hsl(0 0% 18%);
+  --sidebar-ring: hsl(0 0% 65%);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+/* Calendario (FullCalendar) adaptado al tema */
+.fc {
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--background);
+  --fc-neutral-bg-color: var(--muted);
+  --fc-today-bg-color: color-mix(in oklch, var(--primary) 7%, transparent);
+  --fc-now-indicator-color: var(--destructive);
+  --fc-non-business-color: color-mix(in oklch, var(--muted) 70%, transparent);
+  font-size: 0.8125rem;
+}
+/* Rejilla horaria compacta: franjas de 30 min, etiqueta solo en las horas en punto. */
+.fc .fc-timegrid-slot { height: 1.25rem; }
+.fc .fc-timegrid-slot-minor { border-top-style: dotted; }
+.fc .fc-timegrid-slot-label-cushion { font-size: 0.6875rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.fc .fc-timegrid-slot-label { vertical-align: top; }
+.fc .fc-timegrid-event .fc-event-main { padding: 0; }
+.fc .fc-timegrid-event-harness-inset .fc-timegrid-event { box-shadow: 0 0 0 1px var(--card); }
+/* Safari en iPhone amplía la página al enfocar un campo con letra menor de 16 px. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"]), textarea, select { font-size: 16px; }
+}
+.fc .fc-event { cursor: pointer; border-radius: 6px; }
+/* Vista mensual */
+.fc .fc-daygrid-day { cursor: pointer; }
+.fc .fc-daygrid-day:hover { background: color-mix(in oklch, var(--muted) 50%, transparent); }
+.fc .fc-daygrid-day-frame { min-height: 6.5rem; }
+.fc .fc-daygrid-day-number { font-size: 0.75rem; padding: 0.25rem 0.375rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.fc .fc-day-today .fc-daygrid-day-number { color: var(--primary); font-weight: 600; }
+.fc .fc-daygrid-dot-event { color: var(--foreground); padding: 1px 2px; }
+.fc .fc-daygrid-dot-event:hover { background: var(--muted); }
+.fc .fc-daygrid-more-link { font-size: 0.75rem; font-weight: 500; color: var(--primary); padding: 0 4px; }
+.fc .fc-daygrid-more-link:hover { background: transparent; text-decoration: underline; }
+.fc .fc-event.is-cancelled { opacity: 0.45; text-decoration: line-through; }
+.fc .fc-event.is-pending { border-style: dashed !important; }
+.fc .fc-bg-event { opacity: 0.35; }
+.fc .fc-col-header-cell-cushion { text-transform: capitalize; }
+
+/* Transición del botón de tema (AnimatedThemeToggler). La duración solo se aplica durante el cambio de tema. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-magicui-theme-vt="active"]::view-transition-group(root) {
+  animation-duration: var(--magicui-theme-toggle-vt-duration);
+}
+
+/* Badge de notificaciones: transición «Notification badge» de transitions.dev. */
+:root {
+  --badge-slide-dur: 260ms;
+  --badge-pop-dur: 500ms;
+  --badge-pop-close-dur: 180ms;
+  --badge-fade-dur: 400ms;
+  --badge-fade-close-dur: 180ms;
+  --badge-blur: 2px;
+  --badge-offset-x: -8.2px;
+  --badge-offset-y: 12.4px;
+  --badge-slide-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --badge-pop-ease: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --badge-close-ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes t-badge-slide-in {
+  from { transform: translate(var(--badge-offset-x), var(--badge-offset-y)); }
+  to   { transform: translate(0, 0); }
+}
+
+/* .t-badge is the absolutely-positioned wrapper for the dot.
+   Adjust top/right (or left/bottom) to anchor it on your trigger. */
+.t-badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  pointer-events: none;
+  will-change: transform;
+}
+.t-badge[data-open="true"] {
+  animation: t-badge-slide-in var(--badge-slide-dur) var(--badge-slide-ease);
+}
+
+.t-badge-dot {
+  display: block;
+  transform-origin: center;
+  transform: scale(1);
+  opacity: 1;
+  filter: blur(0);
+  transition:
+    transform var(--badge-pop-dur)  var(--badge-pop-ease),
+    opacity   var(--badge-fade-dur) var(--badge-pop-ease),
+    filter    var(--badge-pop-dur)  var(--badge-pop-ease);
+  will-change: transform, opacity, filter;
+}
+.t-badge[data-open="false"] .t-badge-dot {
+  transform: scale(0);
+  opacity: 0;
+  filter: blur(var(--badge-blur));
+  transition:
+    transform var(--badge-pop-close-dur)  var(--badge-close-ease),
+    opacity   var(--badge-fade-close-dur) var(--badge-close-ease),
+    filter    var(--badge-pop-close-dur)  var(--badge-close-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-badge, .t-badge-dot { animation: none !important; transition: none !important; }
+}

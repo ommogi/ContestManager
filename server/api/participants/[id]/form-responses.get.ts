@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
   // columns their values live in (KAN-56/58). Both come from this one row, so
   // resolving a participant still costs three queries in total: this lookup,
   // the response row, and its schema.
-  const { data: participant, error } = await admin
+  const { data, error } = await admin
     .from('participants')
     .select(`contest_id, ${PARTICIPANT_CORE_COLUMNS}`)
     .eq('id', participantId)
@@ -35,6 +35,8 @@ export default defineEventHandler(async (event) => {
     console.error('[form-responses] participant lookup failed:', error.message)
     throw createError({ statusCode: 500, statusMessage: 'internal_error' })
   }
+  // The interpolated select defeats the row type; read it as a plain record.
+  const participant = data as Record<string, unknown> | null
   if (!participant) {
     throw createError({ statusCode: 404, statusMessage: 'participant_not_found' })
   }
@@ -44,7 +46,7 @@ export default defineEventHandler(async (event) => {
   try {
     const [resolved] = await loadFormResponsesForParticipants(
       admin as unknown as FormResponsesClient,
-      [toParticipantCoreRow(participant as Record<string, unknown>)],
+      [toParticipantCoreRow(participant)],
     )
     // loadFormResponsesForParticipants always returns one entry per requested
     // id, so the fallback only guards against a future refactor.

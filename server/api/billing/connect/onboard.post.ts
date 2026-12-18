@@ -1,4 +1,5 @@
 import { defineEventHandler } from 'h3'
+import { getServerConfig } from '~~/server/utils/config'
 import { serverSupabaseAdmin, requireOrgOwner, internalError } from '~~/server/utils/supabase'
 import { getStripe } from '~~/server/utils/stripe'
 
@@ -6,7 +7,7 @@ export default defineEventHandler(async (event) => {
   const { user, org } = await requireOrgOwner(event)
 
   const admin = serverSupabaseAdmin()
-  const config = useRuntimeConfig()
+  const config = getServerConfig()
   const baseUrl = config.appBaseUrl || 'http://localhost:3000'
   const stripe = getStripe()
 

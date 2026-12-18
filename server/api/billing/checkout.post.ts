@@ -1,4 +1,5 @@
 import { defineEventHandler, readBody, createError } from 'h3'
+import { getServerConfig } from '~~/server/utils/config'
 import { serverSupabaseAdmin, requireOrgOwner, internalError } from '~~/server/utils/supabase'
 import { getStripe } from '~~/server/utils/stripe'
 import { CheckoutPlanSchema } from '~~/server/utils/schemas'
@@ -26,7 +27,7 @@ export default defineEventHandler(async (event) => {
   const bundle = (bundles as any[]).find((b) => b.plan === plan)
   if (!bundle) throw createError({ statusCode: 400, statusMessage: 'unknown_plan' })
 
-  const config = useRuntimeConfig()
+  const config = getServerConfig()
   const baseUrl = config.appBaseUrl || 'http://localhost:3000'
   const stripe = getStripe()
 
@@ -34,9 +35,12 @@ export default defineEventHandler(async (event) => {
   const idempotencyKey = `checkout-bundle:${user.id}:${org.id}:${plan}`
   try {
     const existingSessions = await stripe.checkout.sessions.list({
-      limit: 1,
+      // Not 1: the organization and plan are only checked on what comes back.
+      limit: 100,
       status: 'open',
-      customer_email: user.email ?? undefined,
+      // `customer_email` is not a filter `list` accepts: Stripe refused the
+      // call, the catch below hid it, and no session was ever reused.
+      customer_details: user.email ? { email: user.email } : undefined,
     })
     const existing = existingSessions.data.find(
       (s) => s.metadata?.organization_id === org.id && s.metadata?.plan === plan && s.status === 'open'

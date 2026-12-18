@@ -152,26 +152,26 @@ describe('usesSharedStore', () => {
 
 describe('resolveStoreMode', () => {
   it('defaults to memory', () => {
-    expect(resolveStoreMode({} as NodeJS.ProcessEnv)).toBe('memory')
-    expect(resolveStoreMode({ RATE_LIMIT_STORE: '' } as NodeJS.ProcessEnv)).toBe('memory')
-    expect(resolveStoreMode({ RATE_LIMIT_STORE: 'redis' } as NodeJS.ProcessEnv)).toBe('memory')
+    expect(resolveStoreMode({} as unknown as NodeJS.ProcessEnv)).toBe('memory')
+    expect(resolveStoreMode({ RATE_LIMIT_STORE: '' } as unknown as NodeJS.ProcessEnv)).toBe('memory')
+    expect(resolveStoreMode({ RATE_LIMIT_STORE: 'redis' } as unknown as NodeJS.ProcessEnv)).toBe('memory')
   })
 
   it('selects postgres when asked and configured', () => {
     expect(resolveStoreMode({
       RATE_LIMIT_STORE: 'postgres',
       SUPABASE_SERVICE_KEY: 'k',
-    } as NodeJS.ProcessEnv)).toBe('postgres')
+    } as unknown as NodeJS.ProcessEnv)).toBe('postgres')
     expect(resolveStoreMode({
       RATE_LIMIT_STORE: ' POSTGRES ',
       SUPABASE_SERVICE_KEY: 'k',
-    } as NodeJS.ProcessEnv)).toBe('postgres')
+    } as unknown as NodeJS.ProcessEnv)).toBe('postgres')
   })
 
   // Failing open on configuration is how a limiter quietly stops existing.
   it('falls back to memory, loudly, when the service key is missing', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(resolveStoreMode({ RATE_LIMIT_STORE: 'postgres' } as NodeJS.ProcessEnv)).toBe('memory')
+    expect(resolveStoreMode({ RATE_LIMIT_STORE: 'postgres' } as unknown as NodeJS.ProcessEnv)).toBe('memory')
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
   })

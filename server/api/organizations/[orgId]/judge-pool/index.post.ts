@@ -30,11 +30,13 @@ export default defineEventHandler(async (event) => {
   const full_name = parsed.data.full_name?.trim() || email.split('@')[0] || email
 
   // 1. Buscar o Crear el perfil global del Juez
-  let { data: judge, error: judgeError } = await client
+  const { data: found, error: judgeError } = await client
     .from('judges')
     .select('id')
     .eq('email', email)
     .maybeSingle()
+  if (judgeError) throw internalError(event, judgeError, 'judges.select')
+  let judge = found
 
   if (!judge) {
     const { data: newJudge, error: createErrorMsg } = await client

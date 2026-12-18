@@ -2,7 +2,14 @@ import { createClient } from '@supabase/supabase-js'
 import type { H3Error, H3Event } from 'h3'
 import { getHeader, createError } from 'h3'
 
-let _adminClient: ReturnType<typeof createClient> | null = null
+// Untyped on purpose: the repo has no generated database types, and without
+// `any` supabase-js resolves every row to `never`.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = any
+
+export type SupabaseAdminClient = ReturnType<typeof createClient<Db>>
+
+let _adminClient: SupabaseAdminClient | null = null
 
 /**
  * Service-role Supabase client. Bypasses RLS, so every caller must have passed
@@ -30,7 +37,7 @@ export const serverSupabaseAdmin = () => {
       + '(see .env.example) or in the hosting provider environment settings.',
     )
   }
-  _adminClient = createClient(url, serviceKey, {
+  _adminClient = createClient<Db>(url, serviceKey, {
     auth: {
       autoRefreshToken: false,
       persistSession: false
@@ -52,7 +59,7 @@ export const serverSupabaseUser = (event: H3Event) => {
   const anonKey = process.env.SUPABASE_ANON_KEY || ''
   const authHeader = getHeader(event, 'authorization') || ''
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : ''
-  return createClient(url, anonKey, {
+  return createClient<Db>(url, anonKey, {
     global: { headers: token ? { Authorization: `Bearer ${token}` } : {} },
     auth: { persistSession: false, autoRefreshToken: false }
   })

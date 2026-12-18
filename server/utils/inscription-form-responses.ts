@@ -24,7 +24,7 @@
 
 import { createError } from 'h3'
 import { randomUUID } from 'node:crypto'
-import type { createClient } from '@supabase/supabase-js'
+import type { SupabaseAdminClient } from './supabase'
 import type {
   FormField,
   FormFileReference,
@@ -45,7 +45,7 @@ import { assertValidFormResponses } from './validate-form-responses'
 import { parseUploadPath } from './inscription-uploads'
 
 /** Same shape `serverSupabaseAdmin()` returns; also what the webhook passes. */
-export type FormResponsesAdmin = ReturnType<typeof createClient>
+export type FormResponsesAdmin = SupabaseAdminClient
 
 /**
  * Ceiling on the serialized answer payload, before per-field rules run.

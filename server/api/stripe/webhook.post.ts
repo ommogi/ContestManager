@@ -8,13 +8,14 @@
 // service or a util, never in a route handler.
 
 import { defineEventHandler, getHeader, readRawBody, createError, setResponseStatus } from 'h3'
+import { getServerConfig } from '~~/server/utils/config'
 import { serverSupabaseAdmin } from '~~/server/utils/supabase'
 import { getStripe } from '~~/server/utils/stripe'
 import { processStripeEvent, StripeWebhookError, verifyStripeEvent } from '~~/server/services/stripe-webhook'
 import type Stripe from 'stripe'
 
 export default defineEventHandler(async (event) => {
-  const config = useRuntimeConfig()
+  const config = getServerConfig()
   // Platform events and Connect events (direct-charge inscriptions on the
   // organizations' accounts) come from two Stripe endpoints with two secrets.
   const secrets = [config.stripeWebhookSecret, config.stripeConnectWebhookSecret]

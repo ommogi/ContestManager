@@ -1,5 +1,6 @@
 import type Stripe from 'stripe'
 import { defineEventHandler, createError, getRouterParam, readBody } from 'h3'
+import { getServerConfig } from '~~/server/utils/config'
 import { serverSupabaseAdmin, requireAuth, internalError } from '~~/server/utils/supabase'
 import { getStripe } from '~~/server/utils/stripe'
 import { buildEnrollmentMetadata } from '~~/server/utils/enrollment-metadata'
@@ -112,7 +113,7 @@ export default defineEventHandler(async (event) => {
   // `participants.email` — and all three should be that address, never the
   // session's.
 
-  const config = useRuntimeConfig()
+  const config = getServerConfig()
   const baseUrl = config.appBaseUrl || 'http://localhost:3000'
   const feeBps = Math.max(0, Math.min(10000, parseInt(String(config.platformFeeBps ?? '500'), 10) || 0))
   const applicationFee = Math.floor((contest.entry_fee_cents * feeBps) / 10000)
