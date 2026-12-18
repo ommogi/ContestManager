@@ -30,6 +30,7 @@ logs
 
 # Supabase CLI temp
 supabase/.temp/
+supabase/.branches/
 
 # VitePress build outputs
 docs/.vitepress/dist

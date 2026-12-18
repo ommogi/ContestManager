@@ -1,0 +1,64 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Supabase local en Docker. Uso y contexto: docs/supabase-local.md
+  // Solo desarrollo local: este fichero no configura el proyecto cloud.
+  "project_id": "contestmanager",
+
+  // Puertos 5532x y no los 5432x por defecto, para convivir con otros stacks
+  // de Supabase en la misma máquina.
+  "api": {
+    "enabled": true,
+    "port": 55321,
+    "schemas": ["public", "graphql_public"],
+    "extra_search_path": ["public", "extensions"],
+    "max_rows": 1000
+  },
+
+  "db": {
+    "port": 55322,
+    "shadow_port": 55320,
+    "major_version": 17,
+    "pooler": { "enabled": false, "port": 55329 },
+
+    // Desactivadas a propósito: supabase/migrations no reproduce producción
+    // desde cero (falta judge_pool, dos buckets, y hay dos versiones 0028).
+    // El esquema sale del volcado local/01_schema.sql.
+    "migrations": { "enabled": false },
+
+    // El orden importa. Para probar una migración nueva, añádela justo antes
+    // de local/03_demo_users.sql y ejecuta `npm run db:reset`.
+    "seed": {
+      "enabled": true,
+      "sql_paths": [
+        "./local/00_prelude.sql",
+        "./local/01_schema.sql",
+        "./local/02_platform.sql",
+        "./local/03_demo_users.sql",
+        "./seed/demo.sql"
+      ]
+    }
+  },
+
+  "realtime": { "enabled": true },
+  "studio": { "enabled": true, "port": 55323, "api_url": "http://127.0.0.1" },
+  // Buzón de pruebas: los correos de Auth se ven aquí y no salen.
+  "local_smtp": { "enabled": true, "port": 55324 },
+  "storage": { "enabled": true, "file_size_limit": "50MiB" },
+
+  "auth": {
+    "enabled": true,
+    "site_url": "http://localhost:3000",
+    "additional_redirect_urls": [
+      "http://localhost:3000/**",
+      "http://localhost:3001/**",
+      "http://127.0.0.1:3000/**",
+      "http://127.0.0.1:3001/**"
+    ],
+    "enable_signup": true,
+    "email": { "enabled": true, "enable_confirmations": false }
+  },
+
+  // La app no los usa.
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false, "port": 55327 }
+}
