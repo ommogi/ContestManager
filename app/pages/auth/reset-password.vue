@@ -9,6 +9,8 @@ definePageMeta({
   middleware: []
 })
 
+const { $supabase } = useNuxtApp()
+
 const email = ref('')
 const loading = ref(false)
 const sent = ref(false)
@@ -20,9 +22,9 @@ async function handleReset() {
   }
 
   loading.value = true
-  const { error } = await useSupabaseClient()
+  const { error } = await $supabase
     .auth.resetPasswordForEmail(email.value.trim(), {
-      redirectTo: `${window.location.origin}/auth/callback?returnTo=/settings`,
+      redirectTo: `${window.location.origin}/auth/callback?returnTo=${encodeURIComponent('/settings?tab=security')}`,
     })
   loading.value = false
 

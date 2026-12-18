@@ -322,7 +322,10 @@ async function handleDeleteAccount() {
 }
 
 // ── Tab ───────────────────────────────────────────────────────────────────────
-const tab = ref<'profile' | 'org' | 'security'>('profile')
+const tab = ref<'profile' | 'org' | 'security'>(
+  // The password recovery link lands here, on the form to set a new one.
+  useRoute().query.tab === 'security' ? 'security' : 'profile'
+)
 </script>
 
 <template>
