@@ -339,7 +339,47 @@ export async function syncRefund(admin: SupabaseAdmin, charge: Stripe.Charge, pa
   return { refunded: true }
 }
 
+/**
+ * Whether a checkout session that happened on a connected account may act here.
+ *
+ * A Connect delivery is genuinely signed by Stripe, but the session and its
+ * metadata belong to the connected account, not to us. Trusting the metadata
+ * alone would let one organization's account credit tickets or enrol people in
+ * another organization's contest. So only inscriptions are accepted, and only
+ * when the contest behind the token is run by the organization that owns the
+ * account. The token is what `enroll_participant_paid` enrols by, which is why
+ * it is checked rather than `metadata.contest_id`.
+ */
+async function connectedAccountOwnsEnrollment(
+  admin: SupabaseAdmin,
+  account: string,
+  session: Stripe.Checkout.Session,
+): Promise<boolean> {
+  const token = session.metadata?.token
+  if (session.metadata?.type !== 'enrollment' || !token) return false
+
+  const { data, error } = await admin
+    .from('contests')
+    .select('organizations(stripe_account_id)')
+    .eq('registration_token', token)
+    .maybeSingle()
+  // Thrown, not treated as a mismatch: the payment is real, so Stripe must retry.
+  if (error) throw new Error(`contests.select: ${error.message}`)
+
+  const owner = data as { organizations?: { stripe_account_id?: string | null } | null } | null
+  return owner?.organizations?.stripe_account_id === account
+}
+
 async function runCheckoutSession(admin: SupabaseAdmin, evt: Stripe.Event, session: Stripe.Checkout.Session) {
+  // `account` is only present on events from a connected account.
+  if (evt.account && !(await connectedAccountOwnsEnrollment(admin, evt.account, session))) {
+    console.error(
+      `[stripe webhook] session ${session.id} from connected account ${evt.account} refused: ` +
+      'not an inscription to one of its own contests',
+    )
+    return { ignored: 'connected_account_mismatch' }
+  }
+
   switch (session.metadata?.type) {
     case 'enrollment':  return handleEnrollment(admin, evt, session)
     case 'tickets':     return handleTicketsTopup(admin, evt, session)
@@ -428,4 +468,25 @@ export async function processStripeEvent(admin: SupabaseAdmin, evt: Stripe.Event
     await releaseStripeEvent(admin, evt.id)
     throw new StripeWebhookError('handler_failed', err?.message ?? 'handler failed')
   }
+}
+
+/**
+ * The verified event, trying each signing secret in turn, or null when none
+ * matches. Platform and Connect endpoints sign with different secrets, and a
+ * delivery says nothing about which one sent it until a signature checks out.
+ */
+export function verifyStripeEvent(
+  raw: string,
+  signature: string,
+  secrets: readonly string[],
+  construct: (raw: string, signature: string, secret: string) => Stripe.Event,
+): Stripe.Event | null {
+  for (const secret of secrets) {
+    try {
+      return construct(raw, signature, secret)
+    } catch {
+      // Wrong secret for this delivery; try the next one.
+    }
+  }
+  return null
 }
