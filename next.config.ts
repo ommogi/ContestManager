@@ -30,7 +30,7 @@ const sentryOrigin = originOf(process.env.SENTRY_DSN)
  *   * Supabase: https for REST and Storage, wss for Realtime.
  *   * Sentry: the DSN host, only when SENTRY_DSN is set.
  *   * Stripe: nothing. Checkout is a top-level navigation.
- *   * Fontshare: the Satoshi typeface (src/app/globals.css).
+ *   * Fontshare: the Satoshi typeface (src/app/layout.tsx).
  */
 const cspReportOnly = [
   `default-src 'self'`,
