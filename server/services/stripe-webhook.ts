@@ -14,6 +14,7 @@ import {
 // Relative import, matching the line above: vitest does not resolve Nitro's
 // `~~/` alias, and this module is exercised by the webhook's own tests.
 import { terminalRejectionIn, describeOrphanedCharge } from '../utils/enrollment-rejection'
+import { getStripe } from '../utils/stripe'
 
 export type SupabaseAdmin = ReturnType<typeof createClient>
 
@@ -317,13 +318,45 @@ export async function syncConnectAccount(admin: SupabaseAdmin, acc: Stripe.Accou
 }
 
 /**
+ * The charge a refund event is about, plus the refund's id when known.
+ *
+ * `charge.refunded` carries the charge. `charge.refund.updated` carries the
+ * REFUND, which has no `amount_refunded`: reading it as a charge yields 0 and
+ * marked refunded participants as paid again. A refund also says nothing about
+ * the charge's other refunds, and it may be reporting that it failed, so the
+ * totals are read from the charge itself.
+ */
+async function chargeOfRefundEvent(
+  evt: Stripe.Event,
+): Promise<{ charge: Stripe.Charge; refundId?: string } | null> {
+  if (evt.type !== 'charge.refund.updated') return { charge: evt.data.object as Stripe.Charge }
+
+  const refund = evt.data.object as Stripe.Refund
+  const chargeId = typeof refund.charge === 'string' ? refund.charge : refund.charge?.id
+  if (!chargeId) return null
+
+  // Events from a connected account are about objects that only exist there.
+  const charge = await getStripe().charges.retrieve(
+    chargeId,
+    {},
+    evt.account ? { stripeAccount: evt.account } : undefined,
+  )
+  return { charge, refundId: refund.id }
+}
+
+/**
  * Refund sync.
  *
  * Every written value is derived from the charge itself (`amount_refunded`,
  * `amount`), never incremented, so reprocessing leaves the row identical.
  * `payment_status` stays inside the allowed enum.
  */
-export async function syncRefund(admin: SupabaseAdmin, charge: Stripe.Charge, paymentIntent: string) {
+export async function syncRefund(
+  admin: SupabaseAdmin,
+  charge: Stripe.Charge,
+  paymentIntent: string,
+  refundId: string | null = charge.refunds?.data?.[0]?.id ?? null,
+) {
   const refunded = charge.amount_refunded ?? 0
   const total = charge.amount ?? 0
   const fullyRefunded = refunded > 0 && refunded >= total
@@ -332,7 +365,9 @@ export async function syncRefund(admin: SupabaseAdmin, charge: Stripe.Charge, pa
     amount_refunded_cents: refunded,
     refunded_at: fullyRefunded ? new Date().toISOString() : null,
     payment_status: fullyRefunded ? 'refunded' : (refunded > 0 ? 'partial_refund' : 'paid'),
-    stripe_refund_id: charge.refunds?.data?.[0]?.id ?? null,
+    // Stripe only lists `refunds` on a charge when asked to, so an absent id
+    // means "not told", never "none": leave the stored one alone.
+    ...(refundId ? { stripe_refund_id: refundId } : {}),
   }).eq('stripe_payment_intent_id', paymentIntent)
 
   if (error) throw new Error(`participants.update: ${error.message}`)
@@ -392,13 +427,11 @@ export async function processStripeEvent(admin: SupabaseAdmin, evt: Stripe.Event
     }
 
     if (evt.type === 'charge.refunded' || evt.type === 'charge.refund.updated') {
-      const charge = evt.data.object as Stripe.Charge
-      const paymentIntent =
-        typeof charge.payment_intent === 'string'
-          ? charge.payment_intent
-          : charge.payment_intent?.id ?? null
+      const refunded = await chargeOfRefundEvent(evt)
+      const intent = refunded?.charge.payment_intent
+      const paymentIntent = typeof intent === 'string' ? intent : intent?.id ?? null
 
-      if (!paymentIntent) {
+      if (!refunded || !paymentIntent) {
         // Not one of our charges: nothing to reconcile. Release the claim
         // rather than keeping a ledger row for an event we did not act on,
         // matching how an unhandled type is treated above.
@@ -406,7 +439,7 @@ export async function processStripeEvent(admin: SupabaseAdmin, evt: Stripe.Event
         return { received: true as const, ignored: 'no_payment_intent' }
       }
 
-      return { received: true as const, ...(await syncRefund(admin, charge, paymentIntent)) }
+      return { received: true as const, ...(await syncRefund(admin, refunded.charge, paymentIntent, refunded.refundId)) }
     }
 
     const session = evt.data.object as Stripe.Checkout.Session
