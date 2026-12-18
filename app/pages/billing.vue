@@ -333,7 +333,7 @@ onMounted(async () => {
               Para cobrar cuotas de inscripción a participantes necesitas vincular tu cuenta de Stripe. Stripe te guiará en el proceso de verificación (5-10 min).
             </p>
             <p class="text-[11px] text-muted-foreground">
-              En concursos con cuota de inscripción <strong>no se consumen tickets</strong>: la plataforma retiene una pequeña comisión del importe cobrado (5%).
+              En concursos con cuota de inscripción <strong>no se consumen tickets</strong>: la plataforma retiene una pequeña comisión del importe cobrado (5%). Las comisiones de Stripe por el pago corren a cargo de la organización.
             </p>
             <Button
               class="h-9 px-5 font-bold text-[10px] uppercase tracking-widest gap-2"

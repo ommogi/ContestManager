@@ -1099,7 +1099,7 @@ Inscripción gratuita en una categoría. El usuario debe estar autenticado.
 
 #### `POST /api/public/inscriptions/:token/checkout`
 
-Crea sesión de Stripe para inscripción de pago (destination charge a la organización).
+Crea sesión de Stripe para inscripción de pago (cargo directo en la cuenta conectada de la organización).
 
 **Auth:** `requireAuth`
 

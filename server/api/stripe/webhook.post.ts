@@ -10,13 +10,16 @@
 import { defineEventHandler, getHeader, readRawBody, createError, setResponseStatus } from 'h3'
 import { serverSupabaseAdmin } from '~~/server/utils/supabase'
 import { getStripe } from '~~/server/utils/stripe'
-import { processStripeEvent, StripeWebhookError } from '~~/server/services/stripe-webhook'
+import { processStripeEvent, StripeWebhookError, verifyStripeEvent } from '~~/server/services/stripe-webhook'
 import type Stripe from 'stripe'
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
-  const secret = config.stripeWebhookSecret
-  if (!secret) throw createError({ statusCode: 500, statusMessage: 'webhook_secret_missing' })
+  // Platform events and Connect events (direct-charge inscriptions on the
+  // organizations' accounts) come from two Stripe endpoints with two secrets.
+  const secrets = [config.stripeWebhookSecret, config.stripeConnectWebhookSecret]
+    .filter((s): s is string => typeof s === 'string' && s.length > 0)
+  if (!secrets.length) throw createError({ statusCode: 500, statusMessage: 'webhook_secret_missing' })
 
   const sig = getHeader(event, 'stripe-signature') || ''
   const raw = await readRawBody(event)
@@ -25,11 +28,10 @@ export default defineEventHandler(async (event) => {
   // First, always: nothing below may trust `evt` until the payload is proven
   // to be Stripe's.
   const stripe = getStripe()
-  let evt: Stripe.Event
-  try {
-    evt = stripe.webhooks.constructEvent(raw, sig, secret)
-  } catch (err: any) {
-    console.error('[stripe webhook] sig verify failed:', err?.message)
+  const evt = verifyStripeEvent(raw, sig, secrets, (body, header, secret) =>
+    stripe.webhooks.constructEvent(body, header, secret))
+  if (!evt) {
+    console.error('[stripe webhook] sig verify failed against every configured secret')
     throw createError({ statusCode: 400, statusMessage: 'invalid_signature' })
   }
 

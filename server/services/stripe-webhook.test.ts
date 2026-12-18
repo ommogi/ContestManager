@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
+  verifyStripeEvent,
   handleBundle,
   handleTicketsTopup,
   handleActivationsTopup,
@@ -969,5 +970,89 @@ describe('processStripeEvent', () => {
       .rejects.toMatchObject({ name: 'StripeWebhookError', code: 'handler_failed' })
 
     expect(releaseStripeEvent).toHaveBeenCalledWith(admin, 'evt_123')
+  })
+})
+
+// A Connect delivery is signed by Stripe, but its metadata belongs to the
+// connected account: it must never act outside that account's own contests.
+describe('processStripeEvent · events from a connected account', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(wasStripeEventProcessed).mockResolvedValue(false)
+    vi.mocked(claimStripeEvent).mockResolvedValue('acquired')
+    vi.mocked(releaseStripeEvent).mockResolvedValue(undefined as never)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  const fromAccount = (account: string, session: any) =>
+    ({ ...eventBase('checkout.session.completed', session), account })
+  const enrollment = () =>
+    sessionBase('paid', { type: 'enrollment', token: 'tok', user_id: 'u1', category_id: 'c1' })
+  const contestOwnedBy = (stripe_account_id: string | null) =>
+    createMockAdmin({
+      pendingRow: { organizations: { stripe_account_id } },
+      rpc: () => Promise.resolve({ data: 'participant-1', error: null }),
+    })
+
+  it('enrols when the account owns the contest', async () => {
+    const admin = contestOwnedBy('acct_1')
+    const res = await processStripeEvent(admin, fromAccount('acct_1', enrollment()))
+    expect(res).toMatchObject({ received: true, participant_id: 'participant-1' })
+    expect(admin.rpc).toHaveBeenCalledWith('enroll_participant_paid', expect.objectContaining({ p_token: 'tok' }))
+  })
+
+  it('refuses an inscription to another organization\'s contest', async () => {
+    for (const owner of ['acct_other', null]) {
+      const admin = contestOwnedBy(owner)
+      const res = await processStripeEvent(admin, fromAccount('acct_1', enrollment()))
+      expect(res).toEqual({ received: true, ignored: 'connected_account_mismatch' })
+      expect(admin.rpc).not.toHaveBeenCalled()
+    }
+  })
+
+  it('never credits bundles, tickets or activations', async () => {
+    for (const metadata of [
+      { organization_id: 'org-1', plan: 'starter' },
+      { type: 'tickets', organization_id: 'org-1', quantity: '500' },
+      { type: 'activations', organization_id: 'org-1', quantity: '500' },
+    ] as Record<string, string>[]) {
+      const admin = contestOwnedBy('acct_1')
+      const res = await processStripeEvent(admin, fromAccount('acct_1', sessionBase('paid', metadata)))
+      expect(res).toEqual({ received: true, ignored: 'connected_account_mismatch' })
+      expect(admin.rpc).not.toHaveBeenCalled()
+    }
+  })
+
+  it('lets Stripe retry when the owner cannot be read', async () => {
+    const admin = contestOwnedBy('acct_1')
+    ;(admin.from as any).mockImplementation(() => ({
+      select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: { message: 'timeout' } }) }) }),
+    }))
+    await expect(processStripeEvent(admin, fromAccount('acct_1', enrollment())))
+      .rejects.toMatchObject({ code: 'handler_failed' })
+    expect(releaseStripeEvent).toHaveBeenCalled()
+  })
+})
+
+// Platform events and Connect events (direct-charge inscriptions) are signed
+// by two different endpoints, each with its own secret.
+describe('verifyStripeEvent', () => {
+  const evt = { id: 'evt_1', type: 'checkout.session.completed' } as any
+  const signedWith = (good: string) => (_raw: string, _sig: string, secret: string) => {
+    if (secret !== good) throw new Error('No signatures found matching the expected signature')
+    return evt
+  }
+
+  it('accepts a delivery signed with the platform secret', () => {
+    expect(verifyStripeEvent('{}', 'sig', ['whsec_platform', 'whsec_connect'], signedWith('whsec_platform'))).toBe(evt)
+  })
+
+  it('accepts a delivery signed with the Connect secret', () => {
+    expect(verifyStripeEvent('{}', 'sig', ['whsec_platform', 'whsec_connect'], signedWith('whsec_connect'))).toBe(evt)
+  })
+
+  it('rejects a delivery no secret can verify', () => {
+    expect(verifyStripeEvent('{}', 'sig', ['whsec_platform', 'whsec_connect'], signedWith('whsec_other'))).toBeNull()
+    expect(verifyStripeEvent('{}', 'sig', [], signedWith('whsec_platform'))).toBeNull()
   })
 })

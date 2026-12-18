@@ -118,6 +118,19 @@ export default defineEventHandler(async (event) => {
   const applicationFee = Math.floor((contest.entry_fee_cents * feeBps) / 10000)
   const stripe = getStripe()
 
+  // ── Direct charges ─────────────────────────────────────────────────────────
+  //
+  // Inscriptions are charged ON the organization's connected account, not on
+  // the platform's: Stripe takes its processing fee from the organization, and
+  // the platform's cut arrives whole as `application_fee_amount`. Every call
+  // about this checkout session therefore carries `stripeAccount`.
+  //
+  // This replaced destination charges (`transfer_data.destination`), where the
+  // charge lived on the platform and Stripe's fee came out of the platform's
+  // 5 %. Payments made under that model stay on the platform account; the
+  // refund and receipt endpoints fall back to it (server/utils/stripe-connect.ts).
+  const onOrgAccount = { stripeAccount: org.stripe_account_id as string }
+
   // ── Idempotency ────────────────────────────────────────────────────────────
   //
   // Reuse an open session for the same user+contest+category, so that
@@ -144,7 +157,7 @@ export default defineEventHandler(async (event) => {
       limit: 100,
       status: 'open',
       customer_details: { email },
-    })
+    }, onOrgAccount)
     existing = existingSessions.data.find(
       (s) => s.metadata?.user_id === user.id && s.metadata?.contest_id === contest.id && s.metadata?.category_id === category_id && s.status === 'open'
     ) ?? null
@@ -192,7 +205,7 @@ export default defineEventHandler(async (event) => {
     // stronger reason: there the alternative was writing wrong data, here it is
     // leaving a second payable URL behind.
     try {
-      await stripe.checkout.sessions.expire(existing.id)
+      await stripe.checkout.sessions.expire(existing.id, {}, onOrgAccount)
       console.info(
         `[checkout] expired a stale session (${decision.reason}) before opening a new one: ` +
         `session=${existing.id} contest=${contest.id} user=${user.id}`,
@@ -244,7 +257,7 @@ export default defineEventHandler(async (event) => {
           },
           'refresh',
         ),
-      })
+      }, onOrgAccount)
     } catch (err: any) {
       throw internalError(event, err, 'stripe.checkout.sessions.update')
     }
@@ -281,7 +294,6 @@ export default defineEventHandler(async (event) => {
       },
     }],
     payment_intent_data: {
-      transfer_data: { destination: org.stripe_account_id },
       application_fee_amount: applicationFee > 0 ? applicationFee : undefined,
       metadata: {
         organization_id: org.id,
@@ -310,7 +322,7 @@ export default defineEventHandler(async (event) => {
     }),
     success_url: `${baseUrl}/join/${token}/confirm?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url:  `${baseUrl}/join/${token}?cancel=1`,
-  })
+  }, onOrgAccount)
 
   return { url: session.url, id: session.id }
 })

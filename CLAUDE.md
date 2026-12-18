@@ -3,7 +3,7 @@
 ## Stack
 
 Nuxt 3 + Vue 3 (Composition API + `<script setup>` + TypeScript) · Supabase
-(Postgres + Auth + Storage + RLS) · Stripe Connect (destination charges) ·
+(Postgres + Auth + Storage + RLS) · Stripe Connect (direct charges) ·
 shadcn-vue + Tailwind v4 · Pinia · nuxt-charts · OGL (Grainient backdrop).
 
 ## Skill router — proactive load
@@ -48,8 +48,13 @@ repo pattern wins — flag the divergence to the user, don't silently rewrite.
 - **Server clients**: use helpers in `server/utils/supabase.ts`
   (`requireAuth`, `requireOrgOwner`, `requireOrgOwnerOrMember`,
   `serverSupabaseAdmin`). Don't roll new auth gates per endpoint.
-- **Stripe destination charges**: `transfer_data.destination` + `application_fee_amount`.
-  Platform fee in env `PLATFORM_FEE_BPS` (default 500 = 5%).
+- **Stripe direct charges**: inscriptions are charged on the organization's
+  connected account (`{ stripeAccount }`) with `application_fee_amount`.
+  Platform fee in env `PLATFORM_FEE_BPS` (default 500 = 5%). Payments from
+  before the switch were destination charges and live on the platform: refunds
+  and receipts go through `withConnectedAccountFallback`
+  (`server/utils/stripe-connect.ts`). Never trust the metadata of an event with
+  `evt.account` without checking that the account owns the contest.
 - **DB schema lock**: contests can't go `active → draft`. Closed rounds reject
   edits except reopen. Active contests reject participant edits.
 - **Notifications**: best-effort via `server/utils/notifications.ts`

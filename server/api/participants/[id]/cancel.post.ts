@@ -1,6 +1,7 @@
 import { defineEventHandler, createError, getRouterParam } from 'h3'
 import { serverSupabaseAdmin, requireAuth, internalError } from '~~/server/utils/supabase'
 import { getStripe } from '~~/server/utils/stripe'
+import { withConnectedAccountFallback } from '~~/server/utils/stripe-connect'
 import { notifyOrganization } from '~~/server/services/org-notifications'
 
 export default defineEventHandler(async (event) => {
@@ -45,15 +46,26 @@ export default defineEventHandler(async (event) => {
     const remaining = Math.max(0, paid - already)
     if (remaining > 0) {
       const stripe = getStripe()
+      // Direct charges live on the organization's connected account; older
+      // destination charges on the platform, where the transfer is reversed.
+      const { data: contestRow } = await admin
+        .from('contests')
+        .select('organizations(stripe_account_id)')
+        .eq('id', p.contest_id)
+        .maybeSingle()
+      const stripeAccount = (contestRow as any)?.organizations?.stripe_account_id ?? null
+      const paymentIntent = p.stripe_payment_intent_id
       try {
-        const refund = await stripe.refunds.create({
-          payment_intent: p.stripe_payment_intent_id,
-          amount: remaining,
-          reverse_transfer: true,
-          refund_application_fee: true,
-        } as any, {
-          idempotencyKey: `cancel:${p.id}:${remaining}`,
-        })
+        const refund = await withConnectedAccountFallback(stripeAccount, (options, location) =>
+          stripe.refunds.create({
+            payment_intent: paymentIntent,
+            amount: remaining,
+            refund_application_fee: true,
+            ...(location === 'platform' ? { reverse_transfer: true } : {}),
+          }, {
+            ...options,
+            idempotencyKey: `cancel:${p.id}:${remaining}`,
+          }))
         refundInfo = { refund_id: refund.id, amount_cents: remaining }
       } catch (err: any) {
         throw createError({ statusCode: 400, statusMessage: `stripe_refund_failed: ${err?.message}` })
