@@ -141,6 +141,14 @@ async function handleRegister() {
     )
     return
   }
+  // Supabase answers a sign-up for an existing email with 200 and a user that
+  // has no identities (it does not reveal which emails are registered), so this
+  // is the only signal that the account already exists.
+  if (data.user && (data.user.identities?.length ?? 0) === 0) {
+    toast.error('Este correo ya tiene una cuenta. Inicia sesión o recupera tu contraseña.')
+    mode.value = 'login'
+    return
+  }
   if (data.session) {
     const target = returnTo.value
       ? `/auth/callback?returnTo=${encodeURIComponent(returnTo.value)}`
