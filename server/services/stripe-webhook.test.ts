@@ -27,6 +27,9 @@ vi.mock('../utils/stripe-idempotency', () => ({
   releaseStripeEvent: vi.fn(),
 }))
 
+const { retrieveCharge } = vi.hoisted(() => ({ retrieveCharge: vi.fn() }))
+vi.mock('../utils/stripe', () => ({ getStripe: () => ({ charges: { retrieve: retrieveCharge } }) }))
+
 /**
  * Every write the handler makes, recorded per table.
  *
@@ -640,10 +643,21 @@ const chargeBase = (over: Record<string, any> = {}): any => ({
   ...over,
 })
 
+/** What `charge.refund.updated` carries: a refund, not a charge. */
+const refundBase = (over: Record<string, any> = {}): any => ({
+  id: 're_1',
+  object: 'refund',
+  amount: 1000,
+  charge: 'ch_1',
+  payment_intent: 'pi_123',
+  status: 'succeeded',
+  ...over,
+})
+
 const HANDLED = [
   ['account.updated', { id: 'acct_1', details_submitted: true, charges_enabled: true, payouts_enabled: true }],
   ['charge.refunded', chargeBase()],
-  ['charge.refund.updated', chargeBase()],
+  ['charge.refund.updated', refundBase()],
   ['checkout.session.completed', sessionBase('paid', { organization_id: 'org-1', plan: 'starter' })],
 ] as const
 
@@ -655,6 +669,7 @@ describe('processStripeEvent', () => {
     vi.mocked(wasStripeEventProcessed).mockResolvedValue(false)
     vi.mocked(claimStripeEvent).mockResolvedValue('acquired')
     vi.mocked(releaseStripeEvent).mockResolvedValue(undefined as never)
+    retrieveCharge.mockResolvedValue(chargeBase())
   })
 
   // The criterion KAN-51 exists for: before this change only checkout was
@@ -782,6 +797,70 @@ describe('processStripeEvent', () => {
         .toBe(first.updates[0]!.values.amount_refunded_cents)
       expect(second.updates[0]!.values.payment_status)
         .toBe(first.updates[0]!.values.payment_status)
+    })
+
+    it('keeps the stored refund id when the charge does not list its refunds', async () => {
+      const { admin, updates } = dispatchAdmin()
+
+      await processStripeEvent(admin, eventBase('charge.refunded', chargeBase({ refunds: undefined })))
+
+      expect(updates[0]!.values).not.toHaveProperty('stripe_refund_id')
+    })
+
+    // The event carries a refund. Read as a charge it has no `amount_refunded`,
+    // which used to flip refunded participants back to `paid`.
+    describe('charge.refund.updated', () => {
+      it('keeps a refunded participant refunded', async () => {
+        const { admin, updates } = dispatchAdmin()
+
+        const res = await processStripeEvent(admin, eventBase('charge.refund.updated', refundBase()))
+
+        expect(res).toMatchObject({ received: true, refunded: true })
+        expect(retrieveCharge).toHaveBeenCalledWith('ch_1', {}, undefined)
+        expect(updates[0]).toMatchObject({ column: 'stripe_payment_intent_id', value: 'pi_123' })
+        expect(updates[0]!.values).toMatchObject({
+          payment_status: 'refunded',
+          amount_refunded_cents: 1000,
+          stripe_refund_id: 're_1',
+        })
+      })
+
+      it('uses the charge total, not the amount of this refund', async () => {
+        retrieveCharge.mockResolvedValue(chargeBase({ amount_refunded: 700 }))
+        const { admin, updates } = dispatchAdmin()
+
+        await processStripeEvent(admin, eventBase('charge.refund.updated', refundBase({ amount: 300 })))
+
+        expect(updates[0]!.values).toMatchObject({ payment_status: 'partial_refund', amount_refunded_cents: 700 })
+      })
+
+      it('goes back to paid when the refund failed and the charge says so', async () => {
+        retrieveCharge.mockResolvedValue(chargeBase({ amount_refunded: 0 }))
+        const { admin, updates } = dispatchAdmin()
+
+        await processStripeEvent(admin, eventBase('charge.refund.updated', refundBase({ status: 'failed' })))
+
+        expect(updates[0]!.values).toMatchObject({ payment_status: 'paid', refunded_at: null })
+      })
+
+      it('asks the connected account when the event comes from one', async () => {
+        const { admin } = dispatchAdmin()
+
+        await processStripeEvent(admin, { ...eventBase('charge.refund.updated', refundBase()), account: 'acct_1' })
+
+        expect(retrieveCharge).toHaveBeenCalledWith('ch_1', {}, { stripeAccount: 'acct_1' })
+      })
+
+      it('writes nothing and lets Stripe retry when the charge cannot be read', async () => {
+        retrieveCharge.mockRejectedValue(new Error('rate limited'))
+        const { admin, updates } = dispatchAdmin()
+
+        await expect(processStripeEvent(admin, eventBase('charge.refund.updated', refundBase())))
+          .rejects.toMatchObject({ code: 'handler_failed' })
+
+        expect(updates).toHaveLength(0)
+        expect(releaseStripeEvent).toHaveBeenCalledWith(admin, 'evt_123')
+      })
     })
 
     it('releases the claim for a charge that is not ours', async () => {
